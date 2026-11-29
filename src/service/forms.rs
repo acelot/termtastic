@@ -2,8 +2,6 @@ use std::collections::HashMap;
 use std::net::Ipv4Addr;
 use std::sync::LazyLock;
 
-use base64::Engine;
-use base64::prelude::BASE64_STANDARD;
 use hostaddr::HostAddr;
 use meshtastic::protobufs::config::bluetooth_config::PairingMode;
 use meshtastic::protobufs::config::device_config::{BuzzerMode, RebroadcastMode, Role};
@@ -88,8 +86,6 @@ macro_rules! channel_form {
                         concat!("ENABLE CHANNEL #", $x),
                         Some("All channel fields will be erased if the channel is disabled."),
                         FormItemKind::Switch,
-                        |v| v.to_string(),
-                        |_| Ok(()),
                     )
                 );
 
@@ -99,12 +95,11 @@ macro_rules! channel_form {
                         concat!("  #", $x, " Name"),
                         Some("Short channel name. Maximum 10 characters."),
                         FormItemKind::InputOfString,
-                        |v| v.to_string(),
-                        |v| (0..=10)
+                    ).with_visibility(is_channel_enabled)
+                     .with_validator(|v| (0..=10)
                             .contains(&v.as_string().len())
                             .then_some(())
-                            .ok_or(anyhow::anyhow!("Max length is 10")),
-                    ).with_visibility(is_channel_enabled)
+                            .ok_or(anyhow::anyhow!("Max length is 10")))
                 );
 
                 vec.push(
@@ -113,12 +108,11 @@ macro_rules! channel_form {
                         concat!("  #", $x, " PSK"),
                         Some("Base64 encoded string. Leave empty to disable encryption."),
                         FormItemKind::MaskedInputOfBase64,
-                        |v| BASE64_STANDARD.encode(v.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>()),
-                        |v| (0..=32)
+                    ).with_visibility(is_channel_enabled)
+                     .with_validator(|v| (0..=32)
                             .contains(&v.as_vec().len())
                             .then_some(())
-                            .ok_or(anyhow::anyhow!("Max length is 32")),
-                    ).with_visibility(is_channel_enabled)
+                            .ok_or(anyhow::anyhow!("Max length is 32")))
                 );
 
                 vec.push(
@@ -138,9 +132,8 @@ macro_rules! channel_form {
                             let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(16).collect();
                             FormValue::from(key)
                         }),
-                        |_| "<GENERATE>".to_owned(),
-                        |_| Ok(()),
                     ).with_visibility(is_channel_enabled)
+                     .with_formatter(|_| "<GENERATE>".to_owned())
                 );
 
                 vec.push(
@@ -152,8 +145,6 @@ macro_rules! channel_form {
                             internet through any node's configured gateway."
                         ),
                         FormItemKind::Switch,
-                        |v| v.to_string(),
-                        |_| Ok(()),
                     ).with_visibility(is_channel_enabled)
                 );
 
@@ -166,8 +157,6 @@ macro_rules! channel_form {
                             will be forwarded to the local mesh."
                         ),
                         FormItemKind::Switch,
-                        |v| v.to_string(),
-                        |_| Ok(()),
                     ).with_visibility(is_channel_enabled)
                 );
 
@@ -177,13 +166,12 @@ macro_rules! channel_form {
                         concat!("  #", $x, " Position Precision Bits"),
                         Some("Bits of precision for the location sent in position packets."),
                         FormItemKind::InputOfUnsignedInt32,
-                        |v| v.to_string(),
-                        |v| if v.as_u32() <= 32 {
+                    ).with_visibility(is_channel_enabled)
+                     .with_validator(|v| if v.as_u32() <= 32 {
                             Ok(())
                         } else {
                             Err(anyhow::anyhow!("should be between 0 and 32"))
-                        },
-                    ).with_visibility(is_channel_enabled)
+                     })
                 );
 
                 vec.push(
@@ -195,8 +183,6 @@ macro_rules! channel_form {
                             must have this enabled."
                         ),
                         FormItemKind::Switch,
-                        |v| v.to_string(),
-                        |_| Ok(()),
                     ).with_visibility(is_fw_version_gt_2_8)
                 );
 
@@ -206,8 +192,6 @@ macro_rules! channel_form {
                         concat!("  #", $x, " Muted"),
                         Some("Mute notifications for this channel."),
                         FormItemKind::Switch,
-                        |v| v.to_string(),
-                        |_| Ok(()),
                     ).with_visibility(is_fw_version_gt_2_8)
                 );
             )*
@@ -227,8 +211,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
             "Disable update check",
             Some("Disables periodic checks for a new application version."),
             FormItemKind::Switch,
-            |v| v.to_string(),
-            |_| Ok(()),
         )]),
     );
 
@@ -240,32 +222,24 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Window: Hide top padding",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(is_bottom_padding_hidden in AppUiConfig)),
                 "Window: Hide bottom padding",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(is_left_padding_reduced in AppUiConfig)),
                 "Window: Reduce left padding",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(is_right_padding_reduced in AppUiConfig)),
                 "Window: Reduce right padding",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
@@ -282,20 +256,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    RegionCode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(use_preset in LoRaConfig)),
                 "Use Preset",
                 Some("If enabled then \"Bandwidth\", \"Spread Factor\" and \"Coding Rate\" fields will be ignored."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(modem_preset in LoRaConfig)),
@@ -306,12 +272,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    ModemPreset::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(bandwidth in LoRaConfig)),
@@ -321,14 +281,14 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     value: 31 -> 31.25 kHz. (*) The field only makes sense if \"Use Preset\" field is set to false.",
                 ),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| format!("{} kHz", v),
-                |v| {
-                    (31..=500)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 31 and 500"))
-                },
-            ),
+            )
+            .with_formatter(|v| format!("{} kHz", v))
+            .with_validator(|v| {
+                (31..=500)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 31 and 500"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(spread_factor in LoRaConfig)),
                 "Spread Factor *",
@@ -337,14 +297,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     only makes sense if \"Use Preset\" field is set to false.",
                 ),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (5..=12)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 5 and 12"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (5..=12)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 5 and 12"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(coding_rate in LoRaConfig)),
                 "Coding Rate *",
@@ -358,8 +317,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("4/7", 7u32),
                     FormEnumVariant::new("4/8", 8u32),
                 ]),
-                |v| format!("4/{}", v),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(ignore_mqtt in LoRaConfig)),
@@ -369,24 +326,18 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                       that passed via MQTT anywhere on the path towards it.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(config_ok_to_mqtt in LoRaConfig)),
                 "OK to MQTT",
                 Some("Allow your packets to be published into MQTT."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(tx_enabled in LoRaConfig)),
                 "Transmit Enabled",
                 Some("Disabling TX is useful for hot-swapping antennas and other tests."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(override_duty_cycle in LoRaConfig)),
@@ -396,8 +347,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     regulations if you're not a HAM. Has no effect if the duty cycle of the used region is 100%.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(hop_limit in LoRaConfig)),
@@ -416,8 +365,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("6 hops", 6u32),
                     FormEnumVariant::new("7 hops", 7u32),
                 ]),
-                |v| format!("{} hop(s)", v),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(channel_num in LoRaConfig)),
@@ -429,14 +376,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     public secondary channels are configured.",
                 ),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=20)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 20"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=20)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 20"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(sx126x_rx_boosted_gain in LoRaConfig)),
                 "RX Boosted Gain",
@@ -445,8 +391,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     amount of additional power to increase RX sensitivity.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(override_frequency in LoRaConfig)),
@@ -457,20 +401,20 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     (frequency_offset still applies). This will allow you to use out-of-band frequencies.",
                 ),
                 FormItemKind::InputOfFloat32,
-                |v| {
-                    if v.as_f32() > 0.0 {
-                        format!("{} MHz", v)
-                    } else {
-                        "not set".to_owned()
-                    }
-                },
-                |v| {
-                    (0.0..=2500.0)
-                        .contains(&v.as_f32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 2500"))
-                },
-            ),
+            )
+            .with_formatter(|v| {
+                if v.as_f32() > 0.0 {
+                    format!("{} MHz", v)
+                } else {
+                    "not set".to_owned()
+                }
+            })
+            .with_validator(|v| {
+                (0.0..=2500.0)
+                    .contains(&v.as_f32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 2500"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(tx_power in LoRaConfig)),
                 "Transmit Power",
@@ -479,14 +423,14 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     out the radio hardware).",
                 ),
                 FormItemKind::InputOfInt32,
-                |v| format!("{} dBm", v),
-                |v| {
-                    (-100..=100)
-                        .contains(&v.as_i32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between -100 and 100"))
-                },
-            ),
+            )
+            .with_formatter(|v| format!("{} dBm", v))
+            .with_validator(|v| {
+                (-100..=100)
+                    .contains(&v.as_i32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between -100 and 100"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(frequency_offset in LoRaConfig)),
                 "Frequency Offset",
@@ -495,22 +439,20 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     correct for crystal calibration errors. For advanced users only.",
                 ),
                 FormItemKind::InputOfFloat32,
-                |v| format!("{} MHz", v),
-                |v| {
-                    (-100.0..=100.0)
-                        .contains(&v.as_f32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between -100 and 100"))
-                },
             )
+            .with_formatter(|v| format!("{} MHz", v))
+            .with_validator(|v| {
+                (-100.0..=100.0)
+                    .contains(&v.as_f32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between -100 and 100"))
+            })
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
             FormItem::new(
                 FormItemKey::Simple(name_of!(pa_fan_disabled in LoRaConfig)),
                 "Disable PA Fan",
                 Some("If true, disables the built-in PA fan using the pin defined in RF95_FAN_EN."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             )
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
             FormItem::new(
@@ -546,19 +488,18 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Ignore Incoming Nodes",
                 Some("Comma-separated list of node numbers whose packets will be dropped on receive."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    v.as_string()
-                        .split(',')
-                        .map(str::trim)
-                        .filter(|v| !v.is_empty())
-                        .try_for_each(|v| {
-                            v.parse::<u32>()
-                                .map(|_| ())
-                                .map_err(|_| anyhow::anyhow!("Invalid node number: {}", v))
-                        })
-                },
             )
+            .with_validator(|v| {
+                v.as_string()
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|v| !v.is_empty())
+                    .try_for_each(|v| {
+                        v.parse::<u32>()
+                            .map(|_| ())
+                            .map_err(|_| anyhow::anyhow!("Invalid node number: {}", v))
+                    })
+            })
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
             FormItem::new(
                 FormItemKey::Simple(name_of!(fem_lna_mode in LoRaConfig)),
@@ -569,12 +510,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    FemLnaMode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             )
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
             FormItem::new(
@@ -582,8 +517,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Serial HAL Only",
                 Some("Don't use RadioLib to initialize the radio, instead listen for a serialHal connection."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             )
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
             FormItem::new(
@@ -594,8 +527,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     the PHY settings and supplies fully-formed frames to transmit.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             )
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
         ]),
@@ -617,16 +548,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     to compute a shared secret key.",
                 ),
                 FormItemKind::InputOfBase64,
-                |v| BASE64_STANDARD.encode(v.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>()),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(private_key in SecurityConfig)),
                 "Private Key",
                 Some("The private key of the device. Used to create a shared key with a remote device."),
                 FormItemKind::MaskedInputOfBase64,
-                |v| BASE64_STANDARD.encode(v.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>()),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -645,9 +572,8 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(32).collect();
                     FormValue::from(key)
                 }),
-                |_| "<REGENERATE>".to_owned(),
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|_| "<REGENERATE>".to_owned()),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -676,8 +602,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Admin Key #1",
                 Some("The public key authorized to send admin messages to this node."),
                 FormItemKind::MaskedInputOfBase64,
-                |v| BASE64_STANDARD.encode(v.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>()),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -704,9 +628,8 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(32).collect();
                     FormValue::from(key)
                 }),
-                |_| "<REGENERATE>".to_owned(),
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|_| "<REGENERATE>".to_owned()),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -735,8 +658,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Admin Key #2",
                 Some("The public key authorized to send admin messages to this node."),
                 FormItemKind::MaskedInputOfBase64,
-                |v| BASE64_STANDARD.encode(v.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>()),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -763,9 +684,8 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(32).collect();
                     FormValue::from(key)
                 }),
-                |_| "<REGENERATE>".to_owned(),
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|_| "<REGENERATE>".to_owned()),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -794,8 +714,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Admin Key #3",
                 Some("The public key authorized to send admin messages to this node."),
                 FormItemKind::MaskedInputOfBase64,
-                |v| BASE64_STANDARD.encode(v.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>()),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -822,16 +740,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(32).collect();
                     FormValue::from(key)
                 }),
-                |_| "<REGENERATE>".to_owned(),
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|_| "<REGENERATE>".to_owned()),
             FormItem::new(
                 FormItemKey::Simple(name_of!(serial_enabled in SecurityConfig)),
                 "Serial Console",
                 Some("Serial Console over the Stream API."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(debug_log_api_enabled in SecurityConfig)),
@@ -841,16 +756,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     link quiet). Output live debug logging over serial or bluetooth is set to true.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(admin_channel_enabled in SecurityConfig)),
                 "Legacy Admin Channel",
                 Some("Allow incoming device control over the insecure legacy admin channel."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(packet_signature_policy in SecurityConfig)),
@@ -863,12 +774,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    PacketSignaturePolicy::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             )
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
             FormItem::new(
@@ -876,8 +781,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Managed Device",
                 Some("If true, the device is considered to be managed by a mesh administrator."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             )
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
         ]),
@@ -891,34 +794,30 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Long Name",
                 Some("Full name of your node."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    (1..=38)
-                        .contains(&v.as_string().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Min length is 1, max 38"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (1..=38)
+                    .contains(&v.as_string().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Min length is 1, max 38"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(short_name in User)),
                 "Short Name",
                 Some("Short name of your node."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    (1..=4)
-                        .contains(&v.as_string().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Min length is 1, max 4"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (1..=4)
+                    .contains(&v.as_string().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Min length is 1, max 4"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(is_unmessagable in User)),
                 "Unmessagable",
                 Some("Whether or not the node can be messaged."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(is_licensed in User)),
@@ -928,17 +827,14 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     network.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::None,
                 "Broadcast my NodeInfo",
                 None,
                 FormItemKind::Action(UiEvent::NodeInfoBroadcastRequested),
-                |_| "<Send>".to_owned(),
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|_| "<Send>".to_owned()),
         ]),
     );
 
@@ -954,12 +850,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    Role::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(rebroadcast_mode in DeviceConfig)),
@@ -970,12 +860,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    RebroadcastMode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(node_info_broadcast_secs in DeviceConfig)),
@@ -994,74 +878,51 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("48 hours", 48 * 3600u32),
                     FormEnumVariant::new("72 hours", 72 * 3600u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    if secs > 0 {
-                        format!("{} hours", secs / 3600)
-                    } else {
-                        "Unset".to_owned()
-                    }
-                },
-                |_| Ok(()),
-            ),
+                if secs > 0 {
+                    format!("{} hours", secs / 3600)
+                } else {
+                    "Unset".to_owned()
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(double_tap_as_button_press in DeviceConfig)),
                 "Double Tap as Button",
                 Some("Treat double tap interrupt on supported accelerometers as a button press if set to true."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(disable_triple_click in DeviceConfig)),
                 "Triple Click Ad Hoc Ping",
                 Some("Disables the triple-press of user button to enable or disable GPS."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(led_heartbeat_disabled in DeviceConfig)),
                 "Disable LED Heartbeat",
                 Some("If true, disable the default blinking LED (LED_PIN) behavior on the device."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(tzdef in DeviceConfig)),
                 "Time Zone",
                 Some("POSIX Timezone definition string."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(button_gpio in DeviceConfig)),
                 "Button GPIO",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(buzzer_gpio in DeviceConfig)),
                 "Buzzer GPIO",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(buzzer_mode in DeviceConfig)),
@@ -1072,12 +933,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    BuzzerMode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             )
             .with_visibility(|data| data.context().is_fw_version_gt_2_8),
         ]),
@@ -1111,27 +966,24 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("48 hours", 48 * 3600u32),
                     FormEnumVariant::new("72 hours", 72 * 3600u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Default".to_string(),
-                        60 => "1 minute".to_string(),
-                        90 => "90 seconds".to_string(),
-                        1..3600 => format!("{} minutes", secs / 60),
-                        3600 => "1 hour".to_string(),
-                        3601..=u32::MAX => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Default".to_string(),
+                    60 => "1 minute".to_string(),
+                    90 => "90 seconds".to_string(),
+                    1..3600 => format!("{} minutes", secs / 60),
+                    3600 => "1 hour".to_string(),
+                    3601..=u32::MAX => format!("{} hours", secs / 3600),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(position_broadcast_smart_enabled in PositionConfig)),
                 "Smart Position (SP)",
                 Some("Adaptive position broadcast."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(broadcast_smart_minimum_interval_secs in PositionConfig)),
@@ -1149,40 +1001,31 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("30 minutes", 1800u32),
                     FormEnumVariant::new("1 hour", 3600u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Default".to_string(),
-                        1..60 => format!("{} seconds", secs),
-                        60 => "1 minute".to_string(),
-                        61..3600 => format!("{} minutes", secs / 60),
-                        3600 => "1 hour".to_string(),
-                        3601..=u32::MAX => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Default".to_string(),
+                    1..60 => format!("{} seconds", secs),
+                    60 => "1 minute".to_string(),
+                    61..3600 => format!("{} minutes", secs / 60),
+                    3600 => "1 hour".to_string(),
+                    3601..=u32::MAX => format!("{} hours", secs / 3600),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(broadcast_smart_minimum_distance in PositionConfig)),
                 "SP Minimum Distance",
                 Some("The minimum distance in meters traveled (since the last send) before we can send a position."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| format!("{} meters", v.as_u32()),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
-            ),
+            )
+            .with_formatter(|v| format!("{} meters", v.as_u32())),
             FormItem::new(
                 FormItemKey::Simple(name_of!(fixed_position in PositionConfig)),
                 "Fixed Position",
                 Some("If set, this node is at a fixed position."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(gps_mode in PositionConfig)),
@@ -1193,12 +1036,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    GpsMode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(gps_update_interval in PositionConfig)),
@@ -1221,20 +1058,19 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("12 hours", 12 * 3600u32),
                     FormEnumVariant::new("24 hours", 24 * 3600u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Default".to_string(),
-                        60 => "1 minute".to_string(),
-                        1..120 => format!("{} seconds", secs),
-                        120..3600 => format!("{} minutes", secs / 60),
-                        3600 => "1 hour".to_string(),
-                        3601..=u32::MAX => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Default".to_string(),
+                    60 => "1 minute".to_string(),
+                    1..120 => format!("{} seconds", secs),
+                    120..3600 => format!("{} minutes", secs / 60),
+                    3600 => "1 hour".to_string(),
+                    3601..=u32::MAX => format!("{} hours", secs / 3600),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(position_flags in PositionConfig)),
                 "Position Flags",
@@ -1245,52 +1081,24 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormBitMaskVariant::new(v.as_str_name(), v as u32))
                         .collect(),
                 ),
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(rx_gpio in PositionConfig)),
                 "GPS RX GPIO",
                 Some("GPS_RX_PIN for your board."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(tx_gpio in PositionConfig)),
                 "GPS TX GPIO",
                 Some("GPS_TX_PIN for your board."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(gps_en_gpio in PositionConfig)),
                 "GPS EN GPIO",
                 Some("PIN_GPS_EN for your board."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
         ]),
     );
@@ -1307,25 +1115,17 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     apps or are using a device without a power button.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(on_battery_shutdown_after_secs in PowerConfig)),
                 "Shutdown on Power Loss",
                 Some("If non-zero, the device will fully power off this many seconds after external power is removed."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| match v.as_u32() {
-                    0 => "Always On".to_owned(),
-                    _ => format!("{} secs", v),
-                },
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
-            ),
+            )
+            .with_formatter(|v| match v.as_u32() {
+                0 => "Always On".to_owned(),
+                _ => format!("{} secs", v),
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(adc_multiplier_override in PowerConfig)),
                 "ADC Multiplier Override",
@@ -1334,22 +1134,22 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     ADC_MULTIPLIER defined in variant for battery voltage calculation. 0 – disable override.",
                 ),
                 FormItemKind::InputOfFloat32,
-                |v| match v.as_f32() {
-                    0.0 => "Disabled".to_owned(),
-                    _ => v.to_string(),
-                },
-                |v| {
-                    let v = v.as_f32();
-                    if v == 0.0 {
-                        return Ok(());
-                    }
+            )
+            .with_formatter(|v| match v.as_f32() {
+                0.0 => "Disabled".to_owned(),
+                _ => v.to_string(),
+            })
+            .with_validator(|v| {
+                let v = v.as_f32();
+                if v == 0.0 {
+                    return Ok(());
+                }
 
-                    (2.0..=6.0)
-                        .contains(&v)
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 2.0 and 6.0, or 0 for disable"))
-                },
-            ),
+                (2.0..=6.0)
+                    .contains(&v)
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 2.0 and 6.0, or 0 for disable"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(wait_bluetooth_secs in PowerConfig)),
                 "Wait for Bluetooth Timeout",
@@ -1363,19 +1163,18 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("30 seconds", 30u32),
                     FormEnumVariant::new("1 minute", 60u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    #[allow(clippy::match_overlapping_arm)]
-                    match secs {
-                        0 => "Unset".to_string(),
-                        1 => "1 second".to_string(),
-                        60 => "1 minute".to_string(),
-                        _ => format!("{} seconds", secs),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                #[allow(clippy::match_overlapping_arm)]
+                match secs {
+                    0 => "Unset".to_string(),
+                    1 => "1 second".to_string(),
+                    60 => "1 minute".to_string(),
+                    _ => format!("{} seconds", secs),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(sds_secs in PowerConfig)),
                 "Super Deep Sleep Duration",
@@ -1384,17 +1183,11 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     for this value (default 1 year) or a button press. 0 for default of one year.",
                 ),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| match v.as_u32() {
-                    0 => "Default".to_owned(),
-                    _ => format!("{} secs", v),
-                },
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
-            ),
+            )
+            .with_formatter(|v| match v.as_u32() {
+                0 => "Default".to_owned(),
+                _ => format!("{} secs", v),
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(min_wake_secs in PowerConfig)),
                 "Minimum Wake Time",
@@ -1411,31 +1204,23 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("30 seconds", 30u32),
                     FormEnumVariant::new("1 minute", 60u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    #[allow(clippy::match_overlapping_arm)]
-                    match secs {
-                        0 => "Unset".to_string(),
-                        1 => "1 second".to_string(),
-                        60 => "1 minute".to_string(),
-                        _ => format!("{} seconds", secs),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                #[allow(clippy::match_overlapping_arm)]
+                match secs {
+                    0 => "Unset".to_string(),
+                    1 => "1 second".to_string(),
+                    60 => "1 minute".to_string(),
+                    _ => format!("{} seconds", secs),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(device_battery_ina_address in PowerConfig)),
                 "Battery INA_2XX I2C Address",
                 Some("I2C address of INA_2XX to use for reading device battery voltage."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(ls_secs in PowerConfig)),
@@ -1445,17 +1230,11 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     ESP32 only. 0 for default of 300 seconds.",
                 ),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| match v.as_u32() {
-                    0 => "Default".to_owned(),
-                    _ => format!("{} secs", v),
-                },
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
-            ),
+            )
+            .with_formatter(|v| match v.as_u32() {
+                0 => "Default".to_owned(),
+                _ => format!("{} secs", v),
+            }),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -1476,15 +1255,14 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Power Monitoring Enables",
                 Some("If non-zero, enables powermon log outputs for the given (bitfield) sources."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    v.as_string()
-                        .trim()
-                        .parse::<u64>()
-                        .map(|_| ())
-                        .map_err(|_| anyhow::anyhow!("Invalid bitfield value"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                v.as_string()
+                    .trim()
+                    .parse::<u64>()
+                    .map(|_| ())
+                    .map_err(|_| anyhow::anyhow!("Invalid bitfield value"))
+            }),
         ]),
     );
 
@@ -1496,16 +1274,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Use 12h Clock Format",
                 Some("When enabled, the device will display the time in 12-hour format on screen."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(heading_bold in DisplayConfig)),
                 "Bold Heading",
                 Some("Bold the heading text on the screen."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(units in DisplayConfig)),
@@ -1516,12 +1290,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    DisplayUnits::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(screen_on_secs in DisplayConfig)),
@@ -1538,19 +1306,18 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("30 minutes", 30 * 60u32),
                     FormEnumVariant::new("1 hour", 60 * 60u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Always On".to_string(),
-                        1..60 => format!("{} seconds", secs),
-                        60 => "1 minute".to_string(),
-                        3600 => "1 hour".to_string(),
-                        61..=u32::MAX => format!("{} minutes", secs / 60),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Always On".to_string(),
+                    1..60 => format!("{} seconds", secs),
+                    60 => "1 minute".to_string(),
+                    3600 => "1 hour".to_string(),
+                    61..=u32::MAX => format!("{} minutes", secs / 60),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(auto_screen_carousel_secs in DisplayConfig)),
                 "Carousel Interval",
@@ -1567,33 +1334,28 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("10 minutes", 10 * 60u32),
                     FormEnumVariant::new("15 minutes", 15 * 60u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Unset".to_string(),
-                        1..60 => format!("{} seconds", secs),
-                        60 => "1 minute".to_string(),
-                        61..=u32::MAX => format!("{} minutes", secs / 60),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Unset".to_string(),
+                    1..60 => format!("{} seconds", secs),
+                    60 => "1 minute".to_string(),
+                    61..=u32::MAX => format!("{} minutes", secs / 60),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(wake_on_tap_or_motion in DisplayConfig)),
                 "Wake On Tap or Motion",
                 Some("Requires that there be an accelerometer on your device."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(flip_screen in DisplayConfig)),
                 "Flip Screen",
                 Some("Flip screen vertically."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(displaymode in DisplayConfig)),
@@ -1604,12 +1366,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    DisplayMode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(oled in DisplayConfig)),
@@ -1620,12 +1376,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    OledType::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(compass_orientation in DisplayConfig)),
@@ -1636,28 +1386,18 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    CompassOrientation::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(use_long_node_name in DisplayConfig)),
                 "Use Long Node Names",
                 Some("If enabled, node names will be shown in long format on various display screens."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(enable_message_bubbles in DisplayConfig)),
                 "Enable Message Bubbles",
                 Some("If enabled, the device will display message bubbles on screen."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
@@ -1670,8 +1410,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Bluetooth Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(mode in BluetoothConfig)),
@@ -1682,26 +1420,19 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    PairingMode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(fixed_pin in BluetoothConfig)),
                 "Fixed PIN",
                 Some("6-digit PIN code."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (100_000..=999_999)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Invalid PIN"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (100_000..=999_999)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Invalid PIN"))
+            }),
         ]),
     );
 
@@ -1713,61 +1444,55 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Wi-Fi Enabled",
                 Some("Enable WiFi (disables Bluetooth)."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(wifi_ssid in NetworkConfig)),
                 "SSID",
                 Some("If set, this node will try to join the specified wifi network and acquire an address via DHCP."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    (0..=32)
-                        .contains(&v.as_string().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Max length is 32"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=32)
+                    .contains(&v.as_string().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Max length is 32"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(wifi_psk in NetworkConfig)),
                 "Password",
                 Some("SSID Preshared Key."),
-                FormItemKind::InputOfString,
-                |v| "*".repeat(v.as_string().len()),
-                |v| {
-                    (0..=64)
-                        .contains(&v.as_string().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Max length is 64"))
-                },
-            ),
+                FormItemKind::MaskedInputOfString,
+            )
+            .with_validator(|v| {
+                (0..=64)
+                    .contains(&v.as_string().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Max length is 64"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(ntp_server in NetworkConfig)),
                 "NTP Server",
                 Some("NTP server to use if Wi-Fi is connected, defaults to meshtastic.pool.ntp.org."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    v.as_string()
-                        .parse::<HostAddr<String>>()
-                        .map(|_| ())
-                        .map_err(Into::into)
-                },
-            ),
+            )
+            .with_validator(|v| {
+                v.as_string()
+                    .parse::<HostAddr<String>>()
+                    .map(|_| ())
+                    .map_err(Into::into)
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(rsyslog_server in NetworkConfig)),
                 "Rsyslog Server",
                 Some("rsyslog server and port."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    v.as_string()
-                        .parse::<HostAddr<String>>()
-                        .map(|_| ())
-                        .map_err(Into::into)
-                },
-            ),
+            )
+            .with_validator(|v| {
+                v.as_string()
+                    .parse::<HostAddr<String>>()
+                    .map(|_| ())
+                    .map_err(Into::into)
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(address_mode in NetworkConfig)),
                 "IPv4 Mode",
@@ -1777,12 +1502,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    AddressMode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -1822,9 +1541,8 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "IP *",
                 Some("(*) The field only makes sense if \"IPv4 Mode\" field is set to \"STATIC\""),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| v.as_string().parse::<Ipv4Addr>().map(|_| ()).map_err(Into::into),
-            ),
+            )
+            .with_validator(|v| v.as_string().parse::<Ipv4Addr>().map(|_| ()).map_err(Into::into)),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -1863,9 +1581,8 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Gateway *",
                 Some("(*) The field only makes sense if \"IPv4 Mode\" field is set to \"STATIC\""),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| v.as_string().parse::<Ipv4Addr>().map(|_| ()).map_err(Into::into),
-            ),
+            )
+            .with_validator(|v| v.as_string().parse::<Ipv4Addr>().map(|_| ()).map_err(Into::into)),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -1904,9 +1621,8 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Subnet *",
                 Some("(*) The field only makes sense if \"IPv4 Mode\" field is set to \"STATIC\""),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| v.as_string().parse::<Ipv4Addr>().map(|_| ()).map_err(Into::into),
-            ),
+            )
+            .with_validator(|v| v.as_string().parse::<Ipv4Addr>().map(|_| ()).map_err(Into::into)),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -1945,24 +1661,19 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "DNS *",
                 Some("(*) The field only makes sense if \"IPv4 Mode\" field is set to \"STATIC\""),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| v.as_string().parse::<Ipv4Addr>().map(|_| ()).map_err(Into::into),
-            ),
+            )
+            .with_validator(|v| v.as_string().parse::<Ipv4Addr>().map(|_| ()).map_err(Into::into)),
             FormItem::new(
                 FormItemKey::Simple(name_of!(eth_enabled in NetworkConfig)),
                 "Ethernet Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(ipv6_enabled in NetworkConfig)),
                 "IPv6 Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled_protocols in NetworkConfig)),
@@ -1974,13 +1685,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormBitMaskVariant::new(v.as_str_name(), v as u32))
                         .collect(),
                 ),
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
         ]),
     );
@@ -1993,17 +1697,15 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Reboot Device",
                 None,
                 FormItemKind::Action(UiEvent::DeviceRebootRequested),
-                |_| "<REBOOT>".to_owned(),
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|_| "<REBOOT>".to_owned()),
             FormItem::new(
                 FormItemKey::None,
                 "Shutdown Device",
                 None,
                 FormItemKind::Action(UiEvent::DeviceShutdownRequested),
-                |_| "<SHUTDOWN>".to_owned(),
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|_| "<SHUTDOWN>".to_owned()),
         ]),
     );
 
@@ -2015,61 +1717,48 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "MQTT Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(address in MqttConfig)),
                 "Address",
                 Some("The server to use for our MQTT global message gateway feature."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    v.as_string()
-                        .parse::<HostAddr<String>>()
-                        .map(|_| ())
-                        .map_err(Into::into)
-                },
-            ),
+            )
+            .with_validator(|v| {
+                v.as_string()
+                    .parse::<HostAddr<String>>()
+                    .map(|_| ())
+                    .map_err(Into::into)
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(username in MqttConfig)),
                 "Username",
                 None,
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(password in MqttConfig)),
                 "Password",
                 None,
-                FormItemKind::InputOfString,
-                |v| "*".repeat(v.as_string().len()),
-                |_| Ok(()),
+                FormItemKind::MaskedInputOfString,
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(encryption_enabled in MqttConfig)),
                 "Encryption Enabled",
                 Some("Whether to send encrypted or decrypted packets to MQTT."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(tls_enabled in MqttConfig)),
                 "TLS Enabled",
                 Some("If true, we attempt to establish a secure connection using TLS."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(root in MqttConfig)),
                 "Root Topic",
                 Some("The root topic to use for MQTT messages. Default is \"msh\"."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(proxy_to_client_enabled in MqttConfig)),
@@ -2079,16 +1768,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                      a direct connection.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(map_reporting_enabled in MqttConfig)),
                 "Map Reporting Enabled",
                 Some("If true, we will periodically report unencrypted information about our node to a map via MQTT."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -2131,8 +1816,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     (*) The field only makes sense if \"Map Reporting Enabled\" field is set to true.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -2175,14 +1858,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     (*) The field only makes sense if \"Map Reporting Enabled\" field is set to true",
                 ),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=32)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 32"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=32)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 32"))
+            }),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -2234,16 +1916,15 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("48 hours", 48 * 3600u32),
                     FormEnumVariant::new("72 hours", 72 * 3600u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 | 3600 => "1 hour".to_owned(),
-                        _ => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 | 3600 => "1 hour".to_owned(),
+                    _ => format!("{} hours", secs / 3600),
+                }
+            }),
         ]),
     );
 
@@ -2255,42 +1936,24 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Serial Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(echo in SerialConfig)),
                 "Echo Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(rxd in SerialConfig)),
                 "RX GPIO",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(txd in SerialConfig)),
                 "TX GPIO",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(baud in SerialConfig)),
@@ -2301,25 +1964,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    SerialBaud::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(timeout in SerialConfig)),
                 "Timeout",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(mode in SerialConfig)),
@@ -2330,20 +1980,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    SerialMode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(override_console_serial_port in SerialConfig)),
                 "Override Console Serial Port",
                 Some("Overrides the platform's defacto Serial port instance to use with Serial module config settings"),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
@@ -2356,96 +1998,79 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "External Notification Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(alert_message in ExternalNotificationConfig)),
                 "Alert Message LED",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(alert_message_buzzer in ExternalNotificationConfig)),
                 "Alert Message Buzzer",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(alert_message_vibra in ExternalNotificationConfig)),
                 "Alert Message Vibra",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(alert_bell in ExternalNotificationConfig)),
                 "Alert Bell LED",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(alert_bell_buzzer in ExternalNotificationConfig)),
                 "Alert Bell Buzzer",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(alert_bell_vibra in ExternalNotificationConfig)),
                 "Alert Bell Vibra",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(output in ExternalNotificationConfig)),
                 "Output LED GPIO",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=48)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 48"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=48)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 48"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(output_buzzer in ExternalNotificationConfig)),
                 "Output Buzzer GPIO",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=48)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 48"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=48)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 48"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(output_vibra in ExternalNotificationConfig)),
                 "Output Vibra GPIO",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=48)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 48"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=48)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 48"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(output_ms in ExternalNotificationConfig)),
                 "Output Duration",
@@ -2462,17 +2087,16 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("5 seconds", 5000u32),
                     FormEnumVariant::new("10 seconds", 10000u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Unset".to_string(),
-                        1000 => "1 second".to_string(),
-                        _ => format!("{} seconds", secs / 1000),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Unset".to_string(),
+                    1000 => "1 second".to_string(),
+                    _ => format!("{} seconds", secs / 1000),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(nag_timeout in ExternalNotificationConfig)),
                 "Nag Timeout",
@@ -2490,18 +2114,17 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("30 seconds", 30u32),
                     FormEnumVariant::new("1 minute", 60u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Unset".to_string(),
-                        1 => "1 second".to_string(),
-                        60 => "1 minute".to_string(),
-                        _ => format!("{} seconds", secs),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Unset".to_string(),
+                    1 => "1 second".to_string(),
+                    60 => "1 minute".to_string(),
+                    _ => format!("{} seconds", secs),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(use_i2s_as_buzzer in ExternalNotificationConfig)),
                 "Use I2C as Buzzer",
@@ -2510,16 +2133,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     over speaker like a buzzer T-Watch S3 and T-Deck for example have this capability",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(active in ExternalNotificationConfig)),
                 "Output Active High",
                 Some("If true, the output pin will be pulled active high, otherwise active low."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(use_pwm in ExternalNotificationConfig)),
@@ -2529,8 +2148,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     active settings and uses the device buzzer GPIO.",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
@@ -2543,63 +2160,36 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Store & Forward Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(heartbeat in StoreForwardConfig)),
                 "Heartbeat",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(records in StoreForwardConfig)),
                 "Number of Records",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(history_return_max in StoreForwardConfig)),
                 "History Return Max",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(history_return_window in StoreForwardConfig)),
                 "History Return Window",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(is_server in StoreForwardConfig)),
                 "Server",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
@@ -2612,8 +2202,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Range Test Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(sender in RangeTestConfig)),
@@ -2633,37 +2221,60 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("30 minutes", 30 * 60u32),
                     FormEnumVariant::new("1 hour", 60 * 60u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Off".to_string(),
-                        1..60 => format!("{} seconds", secs),
-                        60 => "1 minute".to_string(),
-                        3600 => "1 hour".to_string(),
-                        61..=u32::MAX => format!("{} minutes", secs / 60),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Off".to_string(),
+                    1..60 => format!("{} seconds", secs),
+                    60 => "1 minute".to_string(),
+                    3600 => "1 hour".to_string(),
+                    61..=u32::MAX => format!("{} minutes", secs / 60),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(save in RangeTestConfig)),
                 "Save .CSV in storage",
                 Some("ESP32 only"),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(clear_on_reboot in RangeTestConfig)),
                 "Clear on Reboot",
                 Some("Clean up the RangeTest.csv file on reboot. ESP32 only."),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
+
+    let telemetry_interval_kind = FormItemKind::Enum(vec![
+        FormEnumVariant::new("Unset", 0u32),
+        FormEnumVariant::new("30 minutes", 1800u32),
+        FormEnumVariant::new("1 hour", 3600u32),
+        FormEnumVariant::new("2 hours", 2 * 3600u32),
+        FormEnumVariant::new("3 hours", 3 * 3600u32),
+        FormEnumVariant::new("4 hours", 4 * 3600u32),
+        FormEnumVariant::new("5 hours", 5 * 3600u32),
+        FormEnumVariant::new("6 hours", 6 * 3600u32),
+        FormEnumVariant::new("12 hours", 12 * 3600u32),
+        FormEnumVariant::new("18 hours", 18 * 3600u32),
+        FormEnumVariant::new("24 hours", 24 * 3600u32),
+        FormEnumVariant::new("36 hours", 36 * 3600u32),
+        FormEnumVariant::new("48 hours", 48 * 3600u32),
+        FormEnumVariant::new("72 hours", 72 * 3600u32),
+    ]);
+
+    let telemetry_interval_formatter = |v: &FormValue| -> String {
+        let secs = v.as_u32();
+
+        match secs {
+            0 => "Unset".to_owned(),
+            1800 => "30 minutes".to_owned(),
+            3600 => "1 hour".to_owned(),
+            _ => format!("{} hours", secs / 3600),
+        }
+    };
 
     forms.insert(
         FormId::ModuleTelemetry,
@@ -2673,240 +2284,95 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Send Device Telemetry",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(device_update_interval in TelemetryConfig)),
                 "Device Metrics Update Interval",
                 None,
-                FormItemKind::Enum(vec![
-                    FormEnumVariant::new("Unset", 0u32),
-                    FormEnumVariant::new("30 minutes", 1800u32),
-                    FormEnumVariant::new("1 hour", 3600u32),
-                    FormEnumVariant::new("2 hours", 2 * 3600u32),
-                    FormEnumVariant::new("3 hours", 3 * 3600u32),
-                    FormEnumVariant::new("4 hours", 4 * 3600u32),
-                    FormEnumVariant::new("5 hours", 5 * 3600u32),
-                    FormEnumVariant::new("6 hours", 6 * 3600u32),
-                    FormEnumVariant::new("12 hours", 12 * 3600u32),
-                    FormEnumVariant::new("18 hours", 18 * 3600u32),
-                    FormEnumVariant::new("24 hours", 24 * 3600u32),
-                    FormEnumVariant::new("36 hours", 36 * 3600u32),
-                    FormEnumVariant::new("48 hours", 48 * 3600u32),
-                    FormEnumVariant::new("72 hours", 72 * 3600u32),
-                ]),
-                |v| {
-                    let secs = v.as_u32();
-
-                    match secs {
-                        0 => "Unset".to_owned(),
-                        1800 => "30 minutes".to_owned(),
-                        3600 => "1 hour".to_owned(),
-                        _ => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                telemetry_interval_kind.clone(),
+            )
+            .with_formatter(telemetry_interval_formatter),
             FormItem::new(
                 FormItemKey::Simple(name_of!(environment_measurement_enabled in TelemetryConfig)),
                 "Environment Metrics Module Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(environment_update_interval in TelemetryConfig)),
                 "Environment Metrics Update Interval",
                 None,
-                FormItemKind::Enum(vec![
-                    FormEnumVariant::new("Unset", 0u32),
-                    FormEnumVariant::new("30 minutes", 1800u32),
-                    FormEnumVariant::new("1 hour", 3600u32),
-                    FormEnumVariant::new("2 hours", 2 * 3600u32),
-                    FormEnumVariant::new("3 hours", 3 * 3600u32),
-                    FormEnumVariant::new("4 hours", 4 * 3600u32),
-                    FormEnumVariant::new("5 hours", 5 * 3600u32),
-                    FormEnumVariant::new("6 hours", 6 * 3600u32),
-                    FormEnumVariant::new("12 hours", 12 * 3600u32),
-                    FormEnumVariant::new("18 hours", 18 * 3600u32),
-                    FormEnumVariant::new("24 hours", 24 * 3600u32),
-                    FormEnumVariant::new("36 hours", 36 * 3600u32),
-                    FormEnumVariant::new("48 hours", 48 * 3600u32),
-                    FormEnumVariant::new("72 hours", 72 * 3600u32),
-                ]),
-                |v| {
-                    let secs = v.as_u32();
-
-                    match secs {
-                        0 => "Unset".to_owned(),
-                        1800 => "30 minutes".to_owned(),
-                        3600 => "1 hour".to_owned(),
-                        _ => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                telemetry_interval_kind.clone(),
+            )
+            .with_formatter(telemetry_interval_formatter),
             FormItem::new(
                 FormItemKey::Simple(name_of!(environment_screen_enabled in TelemetryConfig)),
                 "Environment Metrics On-Screen Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(environment_display_fahrenheit in TelemetryConfig)),
                 "Environment Metrics use Fahrenheit",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(air_quality_enabled in TelemetryConfig)),
                 "Air Quality Metrics Module Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(air_quality_interval in TelemetryConfig)),
                 "Air Quality Metrics Update Interval",
                 None,
-                FormItemKind::Enum(vec![
-                    FormEnumVariant::new("Unset", 0u32),
-                    FormEnumVariant::new("30 minutes", 1800u32),
-                    FormEnumVariant::new("1 hour", 3600u32),
-                    FormEnumVariant::new("2 hours", 2 * 3600u32),
-                    FormEnumVariant::new("3 hours", 3 * 3600u32),
-                    FormEnumVariant::new("4 hours", 4 * 3600u32),
-                    FormEnumVariant::new("5 hours", 5 * 3600u32),
-                    FormEnumVariant::new("6 hours", 6 * 3600u32),
-                    FormEnumVariant::new("12 hours", 12 * 3600u32),
-                    FormEnumVariant::new("18 hours", 18 * 3600u32),
-                    FormEnumVariant::new("24 hours", 24 * 3600u32),
-                    FormEnumVariant::new("36 hours", 36 * 3600u32),
-                    FormEnumVariant::new("48 hours", 48 * 3600u32),
-                    FormEnumVariant::new("72 hours", 72 * 3600u32),
-                ]),
-                |v| {
-                    let secs = v.as_u32();
-
-                    match secs {
-                        0 => "Unset".to_owned(),
-                        1800 => "30 minutes".to_owned(),
-                        3600 => "1 hour".to_owned(),
-                        _ => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                telemetry_interval_kind.clone(),
+            )
+            .with_formatter(telemetry_interval_formatter),
             FormItem::new(
                 FormItemKey::Simple(name_of!(air_quality_screen_enabled in TelemetryConfig)),
                 "Air Quality Metrics On-Screen Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(health_measurement_enabled in TelemetryConfig)),
                 "Health Metrics Module Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(health_update_interval in TelemetryConfig)),
                 "Health Metrics Update Interval",
                 None,
-                FormItemKind::Enum(vec![
-                    FormEnumVariant::new("Unset", 0u32),
-                    FormEnumVariant::new("30 minutes", 1800u32),
-                    FormEnumVariant::new("1 hour", 3600u32),
-                    FormEnumVariant::new("2 hours", 2 * 3600u32),
-                    FormEnumVariant::new("3 hours", 3 * 3600u32),
-                    FormEnumVariant::new("4 hours", 4 * 3600u32),
-                    FormEnumVariant::new("5 hours", 5 * 3600u32),
-                    FormEnumVariant::new("6 hours", 6 * 3600u32),
-                    FormEnumVariant::new("12 hours", 12 * 3600u32),
-                    FormEnumVariant::new("18 hours", 18 * 3600u32),
-                    FormEnumVariant::new("24 hours", 24 * 3600u32),
-                    FormEnumVariant::new("36 hours", 36 * 3600u32),
-                    FormEnumVariant::new("48 hours", 48 * 3600u32),
-                    FormEnumVariant::new("72 hours", 72 * 3600u32),
-                ]),
-                |v| {
-                    let secs = v.as_u32();
-
-                    match secs {
-                        0 => "Unset".to_owned(),
-                        1800 => "30 minutes".to_owned(),
-                        3600 => "1 hour".to_owned(),
-                        _ => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                telemetry_interval_kind.clone(),
+            )
+            .with_formatter(telemetry_interval_formatter),
             FormItem::new(
                 FormItemKey::Simple(name_of!(health_screen_enabled in TelemetryConfig)),
                 "Health Metrics On-Screen Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(power_measurement_enabled in TelemetryConfig)),
                 "Power Metrics Module Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(power_update_interval in TelemetryConfig)),
                 "Power Metrics Update Interval",
                 None,
-                FormItemKind::Enum(vec![
-                    FormEnumVariant::new("Unset", 0u32),
-                    FormEnumVariant::new("30 minutes", 1800u32),
-                    FormEnumVariant::new("1 hour", 3600u32),
-                    FormEnumVariant::new("2 hours", 2 * 3600u32),
-                    FormEnumVariant::new("3 hours", 3 * 3600u32),
-                    FormEnumVariant::new("4 hours", 4 * 3600u32),
-                    FormEnumVariant::new("5 hours", 5 * 3600u32),
-                    FormEnumVariant::new("6 hours", 6 * 3600u32),
-                    FormEnumVariant::new("12 hours", 12 * 3600u32),
-                    FormEnumVariant::new("18 hours", 18 * 3600u32),
-                    FormEnumVariant::new("24 hours", 24 * 3600u32),
-                    FormEnumVariant::new("36 hours", 36 * 3600u32),
-                    FormEnumVariant::new("48 hours", 48 * 3600u32),
-                    FormEnumVariant::new("72 hours", 72 * 3600u32),
-                ]),
-                |v| {
-                    let secs = v.as_u32();
-
-                    match secs {
-                        0 => "Unset".to_owned(),
-                        1800 => "30 minutes".to_owned(),
-                        3600 => "1 hour".to_owned(),
-                        _ => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                telemetry_interval_kind,
+            )
+            .with_formatter(telemetry_interval_formatter),
             FormItem::new(
                 FormItemKey::Simple(name_of!(power_screen_enabled in TelemetryConfig)),
                 "Power Metrics On-Screen Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
@@ -2919,47 +2385,24 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Rotary Encoder #1 Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(inputbroker_pin_a in CannedMessageConfig)),
                 "GPIO Rotary Encoder A Port",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(inputbroker_pin_b in CannedMessageConfig)),
                 "GPIO Rotary Encoder B Port",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(inputbroker_pin_press in CannedMessageConfig)),
                 "GPIO Rotary Encoder Press Port",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(inputbroker_event_press in CannedMessageConfig)),
@@ -2970,12 +2413,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    InputEventChar::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(inputbroker_event_cw in CannedMessageConfig)),
@@ -2986,12 +2423,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    InputEventChar::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(inputbroker_event_ccw in CannedMessageConfig)),
@@ -3002,42 +2433,31 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    InputEventChar::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(updown1_enabled in CannedMessageConfig)),
                 "Up/Down/Select Input Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(send_bell in CannedMessageConfig)),
                 "Send Bell",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple("messages"),
                 "Messages",
                 None,
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    (0..=200)
-                        .contains(&v.as_string().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Max length is 200"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=200)
+                    .contains(&v.as_string().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Max length is 200"))
+            }),
         ]),
     );
 
@@ -3049,29 +2469,19 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Neighbor Info Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(update_interval in NeighborInfoConfig)),
                 "Update Interval",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| format!("{} seconds", v),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
-            ),
+            )
+            .with_formatter(|v| format!("{} seconds", v)),
             FormItem::new(
                 FormItemKey::Simple(name_of!(transmit_over_lora in NeighborInfoConfig)),
                 "Transmit over LoRa",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
@@ -3084,61 +2494,49 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "LED State",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(current in AmbientLightingConfig)),
                 "Current",
                 Some("Sets the current for the LED output. Default is 10."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(red in AmbientLightingConfig)),
                 "Red",
                 Some("Sets the red LED level. Values are 0-255."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=255)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 255"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=255)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 255"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(green in AmbientLightingConfig)),
                 "Green",
                 Some("Sets the green LED level. Values are 0-255."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=255)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 255"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=255)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 255"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(blue in AmbientLightingConfig)),
                 "Blue",
                 Some("Sets the blue LED level. Values are 0-255."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=255)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 255"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=255)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 255"))
+            }),
         ]),
     );
 
@@ -3150,8 +2548,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Detection Sensor Enabled",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(minimum_broadcast_secs in DetectionSensorConfig)),
@@ -3183,20 +2579,19 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("48 hours", 48 * 3600u32),
                     FormEnumVariant::new("72 hours", 72 * 3600u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Unset".to_owned(),
-                        1..60 => format!("{} seconds", secs),
-                        60 => "1 minute".to_owned(),
-                        61..3600 => format!("{} minutes", secs / 60),
-                        3600 => "1 hour".to_owned(),
-                        _ => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Unset".to_owned(),
+                    1..60 => format!("{} seconds", secs),
+                    60 => "1 minute".to_owned(),
+                    61..3600 => format!("{} minutes", secs / 60),
+                    3600 => "1 hour".to_owned(),
+                    _ => format!("{} hours", secs / 3600),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(state_broadcast_secs in DetectionSensorConfig)),
                 "State Broadcast Interval",
@@ -3223,25 +2618,22 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     FormEnumVariant::new("48 hours", 48 * 3600u32),
                     FormEnumVariant::new("72 hours", 72 * 3600u32),
                 ]),
-                |v| {
-                    let secs = v.as_u32();
+            )
+            .with_formatter(|v| {
+                let secs = v.as_u32();
 
-                    match secs {
-                        0 => "Unset".to_owned(),
-                        61..3600 => format!("{} minutes", secs / 60),
-                        3600 => "1 hour".to_owned(),
-                        _ => format!("{} hours", secs / 3600),
-                    }
-                },
-                |_| Ok(()),
-            ),
+                match secs {
+                    0 => "Unset".to_owned(),
+                    61..3600 => format!("{} minutes", secs / 60),
+                    3600 => "1 hour".to_owned(),
+                    _ => format!("{} hours", secs / 3600),
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(send_bell in DetectionSensorConfig)),
                 "Send Bell With Alert Message",
                 None,
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(name in DetectionSensorConfig)),
@@ -3251,27 +2643,25 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     Example: A name \"Motion\" would result in a message \"Motion detected\"",
                 ),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    (0..=20)
-                        .contains(&v.as_string().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Max length is 20"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=20)
+                    .contains(&v.as_string().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Max length is 20"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(monitor_pin in DetectionSensorConfig)),
                 "GPIO Pin to Monitor",
                 None,
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=48)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 48"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=48)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 48"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(detection_trigger_type in DetectionSensorConfig)),
                 "Detection Trigger Type",
@@ -3281,12 +2671,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    TriggerType::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(use_pullup in DetectionSensorConfig)),
@@ -3296,8 +2680,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     uses pull-up resistors on the pin",
                 ),
                 FormItemKind::Switch,
-                |v| v.to_string(),
-                |_| Ok(()),
             ),
         ]),
     );
@@ -3310,65 +2692,38 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Min Position Interval",
                 Some("Minimum interval in seconds between position updates from the same node."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| format!("{} seconds", v.as_u32()),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be a valid number of seconds"))
-                },
-            ),
+            )
+            .with_formatter(|v| format!("{} seconds", v.as_u32())),
             FormItem::new(
                 FormItemKey::Simple(name_of!(nodeinfo_direct_response_max_hops in TrafficManagementConfig)),
                 "NodeInfo Response Max Hops",
                 Some("Minimum hop distance from requestor before responding to NodeInfo requests."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=3)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and 255"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=3)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be between 0 and 3"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(rate_limit_window_secs in TrafficManagementConfig)),
                 "Rate Limit Window",
                 Some("Time window in seconds for rate limiting calculations."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| format!("{} seconds", v.as_u32()),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be a valid number of seconds"))
-                },
-            ),
+            )
+            .with_formatter(|v| format!("{} seconds", v.as_u32())),
             FormItem::new(
                 FormItemKey::Simple(name_of!(rate_limit_max_packets in TrafficManagementConfig)),
                 "Rate Limit Max Packets",
                 Some("Maximum packets allowed per node within the rate limit window."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be a valid packet count"))
-                },
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(unknown_packet_threshold in TrafficManagementConfig)),
                 "Unknown Packet Threshold",
                 Some("Number of unknown packets before dropping from a node."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be a valid packet count"))
-                },
             ),
         ]),
     );
@@ -3385,12 +2740,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    Team::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(role in TakConfig)),
@@ -3401,12 +2750,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    MemberRole::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
         ]),
     );
@@ -3424,13 +2767,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormBitMaskVariant::new(v.as_str_name(), v as u32))
                         .collect(),
                 ),
-                |v| v.to_string(),
-                |v| {
-                    (0..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be between 0 and {}", u32::MAX))
-                },
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -3459,28 +2795,26 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     channel name and preset.",
                 ),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| {
-                    if v.as_u32() == 0 {
-                        "Auto".to_owned()
-                    } else {
-                        v.to_string()
-                    }
-                },
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|v| {
+                if v.as_u32() == 0 {
+                    "Auto".to_owned()
+                } else {
+                    v.to_string()
+                }
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(broadcast_message in MeshBeaconConfig)),
                 "Broadcast Message",
                 Some("Message to include in each beacon broadcast. Maximum 60 bytes."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    (0..=60)
-                        .contains(&v.as_string().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Max length is 60"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=60)
+                    .contains(&v.as_string().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Max length is 60"))
+            }),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -3510,14 +2844,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Broadcast Offer Channel: Name",
                 Some("Short channel name to advertise in the MeshBeacon offer."),
                 FormItemKind::InputOfString,
-                |v| v.to_string(),
-                |v| {
-                    (0..=10)
-                        .contains(&v.as_string().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Max length is 10"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=10)
+                    .contains(&v.as_string().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Max length is 10"))
+            }),
             FormItem::new(
                 FormItemKey::Custom {
                     getter: |data| {
@@ -3547,14 +2880,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Broadcast Offer Channel: PSK",
                 Some("Base64 encoded string. Leave empty to advertise the channel without encryption."),
                 FormItemKind::MaskedInputOfBase64,
-                |v| BASE64_STANDARD.encode(v.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>()),
-                |v| {
-                    (0..=32)
-                        .contains(&v.as_vec().len())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Max length is 32"))
-                },
-            ),
+            )
+            .with_validator(|v| {
+                (0..=32)
+                    .contains(&v.as_vec().len())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Max length is 32"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(broadcast_offer_region in MeshBeaconConfig)),
                 "Broadcast Offer Region",
@@ -3564,12 +2896,6 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-                |v| {
-                    RegionCode::try_from(v.as_i32())
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned())
-                },
-                |_| Ok(()),
             ),
             FormItem::new(
                 FormItemKey::Custom {
@@ -3599,38 +2925,36 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .chain(ModemPreset::iter().map(|v| FormEnumVariant::new(v.as_str_name(), v as i32)))
                         .collect(),
                 ),
-                |v| match v.as_i32() {
-                    -1 => "Unset".to_owned(),
-                    preset => ModemPreset::try_from(preset)
-                        .map(|r| r.as_str_name().to_owned())
-                        .unwrap_or("?".to_owned()),
-                },
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|v| match v.as_i32() {
+                -1 => "Unset".to_owned(),
+                preset => ModemPreset::try_from(preset)
+                    .map(|r| r.as_str_name().to_owned())
+                    .unwrap_or("?".to_owned()),
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(broadcast_interval_secs in MeshBeaconConfig)),
                 "Broadcast Interval",
                 Some("How often to broadcast, in seconds. Minimum 3600 (1 hour)."),
                 FormItemKind::InputOfUnsignedInt32,
-                |v| format!("{} seconds", v.as_u32()),
-                |v| {
-                    (3600..=u32::MAX)
-                        .contains(&v.as_u32())
-                        .then_some(())
-                        .ok_or(anyhow::anyhow!("Must be at least 3600 seconds (1 hour)"))
-                },
-            ),
+            )
+            .with_formatter(|v| format!("{} seconds", v.as_u32()))
+            .with_validator(|v| {
+                (3600..=u32::MAX)
+                    .contains(&v.as_u32())
+                    .then_some(())
+                    .ok_or(anyhow::anyhow!("Must be at least 3600 seconds (1 hour)"))
+            }),
             FormItem::new(
                 FormItemKey::Simple(name_of!(broadcast_targets in MeshBeaconConfig)),
                 "Broadcast Targets",
                 Some("Broadcast destination list. Preserved as-is; when empty a single beacon is sent."),
                 FormItemKind::ReadOnly,
-                |v| match v.as_vec().len() {
-                    0 => "None (single beacon)".to_owned(),
-                    n => format!("{} target(s)", n),
-                },
-                |_| Ok(()),
-            ),
+            )
+            .with_formatter(|v| match v.as_vec().len() {
+                0 => "None (single beacon)".to_owned(),
+                n => format!("{} target(s)", n),
+            }),
         ]),
     );
 

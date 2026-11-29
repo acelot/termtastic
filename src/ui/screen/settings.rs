@@ -116,21 +116,14 @@ impl<'a> Settings<'a> {
             | FormItemKind::InputOfInt32
             | FormItemKind::InputOfUnsignedInt32
             | FormItemKind::InputOfFloat32
-            | FormItemKind::MaskedInputOfString => {
-                self.active_form_item = Some(form_item);
-                self.popup_input_state = Some(PopupInputState::new(Some(form_item.title), None, value.to_string()));
-            }
-            FormItemKind::InputOfBase64 | FormItemKind::MaskedInputOfBase64 => {
+            | FormItemKind::MaskedInputOfString
+            | FormItemKind::InputOfBase64
+            | FormItemKind::MaskedInputOfBase64 => {
                 self.active_form_item = Some(form_item);
                 self.popup_input_state = Some(PopupInputState::new(
                     Some(form_item.title),
                     None,
-                    value
-                        .as_vec()
-                        .iter()
-                        .map(|v| v.as_u8())
-                        .collect::<Vec<u8>>()
-                        .base64_encode(),
+                    form_item.default_format(value),
                 ));
             }
             FormItemKind::Enum(variants) => {
@@ -453,7 +446,7 @@ impl<'a> Screen for Settings<'a> {
                     };
 
                     if let Some(v) = form_value {
-                        emit(UiEvent::CopyToClipboardRequested((form_item.formatter)(&v)));
+                        emit(UiEvent::CopyToClipboardRequested(form_item.format(&v)));
                         return true;
                     }
                 }
@@ -589,34 +582,7 @@ impl<'a> Screen for Settings<'a> {
 
 fn handle_popup_input_submit(form_item: &FormItem, input_state: &mut PopupInputState) -> anyhow::Result<FormValue> {
     let input_value = input_state.get_value();
-
-    match form_item.kind {
-        FormItemKind::InputOfString | FormItemKind::MaskedInputOfString => {
-            let value = FormValue::from(input_value);
-            (form_item.validator)(&value).map(|_| value)
-        }
-        FormItemKind::InputOfInt32 => {
-            let value = FormValue::from(input_value.parse::<i32>()?);
-            (form_item.validator)(&value).map(|_| value)
-        }
-        FormItemKind::InputOfUnsignedInt32 => {
-            let value = FormValue::from(input_value.parse::<u32>()?);
-            (form_item.validator)(&value).map(|_| value)
-        }
-        FormItemKind::InputOfFloat32 => {
-            let value = FormValue::from(input_value.parse::<f32>()?);
-            (form_item.validator)(&value).map(|_| value)
-        }
-        FormItemKind::InputOfBase64 | FormItemKind::MaskedInputOfBase64 => {
-            if input_value.is_empty() {
-                return Ok(FormValue::from(vec![]));
-            }
-
-            let value = FormValue::from(input_value.base64_decode()?);
-            (form_item.validator)(&value).map(|_| value)
-        }
-        _ => unimplemented!(),
-    }
+    form_item.parse_input(input_value)
 }
 
 struct SettingsItemWidget<'a> {
@@ -711,7 +677,7 @@ impl<'a> Widget for FormItemWidget<'a> {
             | FormItemKind::InputOfFloat32
             | FormItemKind::InputOfBase64
             | FormItemKind::BitMask(_) => {
-                let formatted = (self.form_item.formatter)(&self.value);
+                let formatted = self.form_item.format(&self.value);
                 let is_empty = formatted.is_empty();
 
                 Line::from(
@@ -727,7 +693,7 @@ impl<'a> Widget for FormItemWidget<'a> {
                 )
             }
             FormItemKind::MaskedInputOfString | FormItemKind::MaskedInputOfBase64 => {
-                let formatted = (self.form_item.formatter)(&self.value);
+                let formatted = self.form_item.format(&self.value);
                 let is_empty = formatted.is_empty();
 
                 Line::from(
@@ -746,7 +712,7 @@ impl<'a> Widget for FormItemWidget<'a> {
                 )
             }
             FormItemKind::Enum(_) => {
-                let formatted = format!("{} ↓", (self.form_item.formatter)(&self.value));
+                let formatted = format!("{} ↓", self.form_item.format(&self.value));
 
                 Line::from(
                     Span::from(formatted).patch_style(match (self.is_selected, self.is_changed) {
@@ -777,7 +743,7 @@ impl<'a> Widget for FormItemWidget<'a> {
                 )
             }
             FormItemKind::Button(_) => {
-                let formatted = (self.form_item.formatter)(&self.value);
+                let formatted = self.form_item.format(&self.value);
 
                 Line::from(Span::from(formatted).blue().add_modifier(if self.is_selected {
                     Modifier::REVERSED
@@ -786,7 +752,7 @@ impl<'a> Widget for FormItemWidget<'a> {
                 }))
             }
             FormItemKind::Action(_) => {
-                let formatted = (self.form_item.formatter)(&self.value);
+                let formatted = self.form_item.format(&self.value);
 
                 Line::from(Span::from(formatted).magenta().add_modifier(if self.is_selected {
                     Modifier::REVERSED

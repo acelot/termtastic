@@ -1,6 +1,8 @@
 use crate::service::{FORMS, ONLINE_NODE_THRESHOLD_SECS};
 use crate::state::State;
 use anyhow::anyhow;
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use btleplug::api::BDAddr;
 use emojis::Emoji;
 use hostaddr::HostAddr;
@@ -1505,27 +1507,20 @@ pub struct FormItem {
     pub title: &'static str,
     pub description: Option<&'static str>,
     pub kind: FormItemKind,
-    pub formatter: fn(&FormValue) -> String,
-    pub validator: fn(&FormValue) -> anyhow::Result<()>,
-    pub visibility: fn(&FormData) -> bool,
+    formatter: Option<fn(&FormValue) -> String>,
+    validator: fn(&FormValue) -> anyhow::Result<()>,
+    visibility: fn(&FormData) -> bool,
 }
 
 impl FormItem {
-    pub fn new(
-        key: FormItemKey,
-        title: &'static str,
-        description: Option<&'static str>,
-        kind: FormItemKind,
-        formatter: fn(&FormValue) -> String,
-        validator: fn(&FormValue) -> anyhow::Result<()>,
-    ) -> Self {
+    pub fn new(key: FormItemKey, title: &'static str, description: Option<&'static str>, kind: FormItemKind) -> Self {
         Self {
             key,
             title,
             description,
             kind,
-            formatter,
-            validator,
+            formatter: None,
+            validator: |_| Ok(()),
             visibility: |_| true,
         }
     }
@@ -1536,6 +1531,77 @@ impl FormItem {
 
     pub fn is_visible(&self, data: &FormData) -> bool {
         (self.visibility)(data)
+    }
+
+    pub fn with_formatter(self, formatter: fn(&FormValue) -> String) -> Self {
+        Self {
+            formatter: Some(formatter),
+            ..self
+        }
+    }
+
+    pub fn with_validator(self, validator: fn(&FormValue) -> anyhow::Result<()>) -> Self {
+        Self { validator, ..self }
+    }
+
+    pub fn default_format(&self, value: &FormValue) -> String {
+        match &self.kind {
+            FormItemKind::ReadOnly
+            | FormItemKind::InputOfString
+            | FormItemKind::InputOfInt32
+            | FormItemKind::InputOfUnsignedInt32
+            | FormItemKind::InputOfFloat32
+            | FormItemKind::MaskedInputOfString
+            | FormItemKind::BitMask(_)
+            | FormItemKind::Switch
+            | FormItemKind::Button(_)
+            | FormItemKind::Action(_) => value.to_string(),
+            FormItemKind::InputOfBase64 | FormItemKind::MaskedInputOfBase64 => {
+                BASE64_STANDARD.encode(value.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>())
+            }
+            FormItemKind::Enum(form_enum_variants) => form_enum_variants
+                .iter()
+                .find(|variant| &variant.value == value)
+                .map_or("?".to_string(), |variant| variant.title.clone()),
+        }
+    }
+
+    pub fn format(&self, value: &FormValue) -> String {
+        if let Some(formatter) = self.formatter {
+            formatter(value)
+        } else {
+            self.default_format(value)
+        }
+    }
+
+    pub fn parse_input(&self, input_value: String) -> anyhow::Result<FormValue> {
+        match self.kind {
+            FormItemKind::InputOfString | FormItemKind::MaskedInputOfString => {
+                let value = FormValue::from(input_value);
+                (self.validator)(&value).map(|_| value)
+            }
+            FormItemKind::InputOfInt32 => {
+                let value = FormValue::from(input_value.parse::<i32>()?);
+                (self.validator)(&value).map(|_| value)
+            }
+            FormItemKind::InputOfUnsignedInt32 => {
+                let value = FormValue::from(input_value.parse::<u32>()?);
+                (self.validator)(&value).map(|_| value)
+            }
+            FormItemKind::InputOfFloat32 => {
+                let value = FormValue::from(input_value.parse::<f32>()?);
+                (self.validator)(&value).map(|_| value)
+            }
+            FormItemKind::InputOfBase64 | FormItemKind::MaskedInputOfBase64 => {
+                if input_value.is_empty() {
+                    return Ok(FormValue::from(vec![]));
+                }
+
+                let value = FormValue::from(BASE64_STANDARD.decode(input_value)?);
+                (self.validator)(&value).map(|_| value)
+            }
+            _ => unimplemented!(),
+        }
     }
 }
 
