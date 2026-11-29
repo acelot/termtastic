@@ -2925,13 +2925,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .chain(ModemPreset::iter().map(|v| FormEnumVariant::new(v.as_str_name(), v as i32)))
                         .collect(),
                 ),
-            )
-            .with_formatter(|v| match v.as_i32() {
-                -1 => "Unset".to_owned(),
-                preset => ModemPreset::try_from(preset)
-                    .map(|r| r.as_str_name().to_owned())
-                    .unwrap_or("?".to_owned()),
-            }),
+            ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(broadcast_interval_secs in MeshBeaconConfig)),
                 "Broadcast Interval",
