@@ -24,6 +24,7 @@ use meshtastic::protobufs::module_config::{
     TelemetryConfig, TrafficManagementConfig,
 };
 use meshtastic::protobufs::{ChannelSettings, MemberRole, Team, User};
+use rand::RngExt;
 use strum::IntoEnumIterator;
 
 use crate::serde::to_formdata;
@@ -127,10 +128,9 @@ macro_rules! channel_form {
                             },
                         },
                         concat!("  #", $x, " Generate PSK"),
-                        Some("Will generate random 16-byte PSK."),
+                        Some("Will generate random 32-byte PSK."),
                         FormItemKind::Button(|_| {
-                            let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(16).collect();
-                            FormValue::from(key)
+                            FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
                         }),
                     ).with_visibility(is_channel_enabled)
                      .with_formatter(|_| "<GENERATE>".to_owned())
@@ -569,8 +569,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Generate private key",
                 Some("WARNING! To communicate with other nodes, you need to exchange keys again."),
                 FormItemKind::Button(|_| {
-                    let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(32).collect();
-                    FormValue::from(key)
+                    FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
                 }),
             )
             .with_formatter(|_| "<REGENERATE>".to_owned()),
@@ -625,8 +624,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "  #1 Generate Key",
                 None,
                 FormItemKind::Button(|_| {
-                    let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(32).collect();
-                    FormValue::from(key)
+                    FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
                 }),
             )
             .with_formatter(|_| "<REGENERATE>".to_owned()),
@@ -681,8 +679,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "  #2 Generate Key",
                 None,
                 FormItemKind::Button(|_| {
-                    let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(32).collect();
-                    FormValue::from(key)
+                    FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
                 }),
             )
             .with_formatter(|_| "<REGENERATE>".to_owned()),
@@ -737,8 +734,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "  #3 Generate Key",
                 None,
                 FormItemKind::Button(|_| {
-                    let key: Vec<u8> = std::iter::repeat_with(|| fastrand::u8(..)).take(32).collect();
-                    FormValue::from(key)
+                    FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
                 }),
             )
             .with_formatter(|_| "<REGENERATE>".to_owned()),
