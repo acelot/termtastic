@@ -103,6 +103,7 @@ impl Base64EncoderExt for Vec<u8> {
     }
 }
 
+#[allow(unused)]
 pub trait Base64DecoderExt {
     fn base64_decode(&self) -> Result<Vec<u8>, DecodeError>;
 }
