@@ -8,6 +8,29 @@ use crate::{state::ChatState, ui::prelude::*};
 const INPUT_VALUE_MAX_LENGTH: usize = 200;
 const VALID_INPUT_LENGTH: RangeInclusive<usize> = 1..=INPUT_VALUE_MAX_LENGTH;
 
+enum MessageItem<'a> {
+    Full(MessageWidget<'a>),
+    Compact(CompactMessageWidget<'a>),
+}
+
+impl MessageItem<'_> {
+    fn height(&self, width: u16) -> u16 {
+        match self {
+            Self::Full(widget) => widget.height(width).0,
+            Self::Compact(widget) => widget.height(width),
+        }
+    }
+}
+
+impl Widget for MessageItem<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        match self {
+            Self::Full(widget) => widget.render(area, buf),
+            Self::Compact(widget) => widget.render(area, buf),
+        }
+    }
+}
+
 pub struct Messenger<'a> {
     list_states: HashMap<Chat, ListState>,
     input_widgets: HashMap<Chat, TextArea<'a>>,
@@ -131,9 +154,9 @@ impl<'a> Screen for Messenger<'a> {
                         self.is_emoji_selector_visible = false;
                     }
                 })
-            {
-                return true;
-            }
+        {
+            return true;
+        }
 
         // message info
         if self.message_info.is_some()
@@ -141,9 +164,10 @@ impl<'a> Screen for Messenger<'a> {
                 MessageInfoWidgetEvent::CloseRequested => {
                     self.message_info = None;
                 }
-            }) {
-                return true;
-            }
+            })
+        {
+            return true;
+        }
 
         // replying
         if is_replying_to {
@@ -334,11 +358,10 @@ impl<'a> Screen for Messenger<'a> {
                 self.is_follow = false;
                 return true;
             }
-            Event::FocusGained
-                if list_state.selected == messages_ids.len().checked_sub(1) => {
-                    self.is_follow = true;
-                    return true;
-                }
+            Event::FocusGained if list_state.selected == messages_ids.len().checked_sub(1) => {
+                self.is_follow = true;
+                return true;
+            }
             _ => {}
         }
 
@@ -348,6 +371,7 @@ impl<'a> Screen for Messenger<'a> {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiEvent)) {
+        let chat_compact_mode = state.app_ui_config.chat_compact_mode;
         let active_chat = state.active_chat.as_ref().expect_or_log("channel should be selected");
         let chat_state = state.chats.get(active_chat).expect_or_log("chat state should exists");
         let replying_to = self.replying_to.get(active_chat);
@@ -376,10 +400,10 @@ impl<'a> Screen for Messenger<'a> {
         .split(area);
 
         // list
-        if list_state.fix_selection(chat_state.ids.len())
-            && list_state.selected == chat_state.ids.len().checked_sub(1) {
-                self.is_follow = true;
-            }
+        if list_state.fix_selection(chat_state.ids.len()) && list_state.selected == chat_state.ids.len().checked_sub(1)
+        {
+            self.is_follow = true;
+        }
 
         if self.is_follow {
             let index = chat_state.ids.len().checked_sub(1);
@@ -400,19 +424,27 @@ impl<'a> Screen for Messenger<'a> {
                     .get_index(context.index)
                     .expect_or_log("message should exist");
 
-                let item = MessageWidget::new(
-                    MessageWidgetData::new(*message_id, state)
-                        .selected(context.is_selected)
-                        .highlighted(replying_to.map(|(_, msg_key)| message_id == msg_key).unwrap_or(false)),
-                );
+                let item = if chat_compact_mode {
+                    MessageItem::Compact(CompactMessageWidget::new(
+                        CompactMessageWidgetData::new(*message_id, state)
+                            .selected(context.is_selected)
+                            .highlighted(replying_to.map(|(_, msg_key)| message_id == msg_key).unwrap_or(false)),
+                    ))
+                } else {
+                    MessageItem::Full(MessageWidget::new(
+                        MessageWidgetData::new(*message_id, state)
+                            .selected(context.is_selected)
+                            .highlighted(replying_to.map(|(_, msg_key)| message_id == msg_key).unwrap_or(false)),
+                    ))
+                };
 
-                let (height, _) = item.height(area.width);
+                let height = item.height(area.width);
 
                 (item, height)
             });
 
             let list = ListView::new(list_builder, chat_state.ids.len())
-                .gap_size(1)
+                .gap_size(if chat_compact_mode { 0 } else { 1 })
                 .infinite_scrolling(false)
                 .scroll_direction(ScrollDirection::Backward)
                 .scrollbar(default_scrollbar())

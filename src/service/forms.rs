@@ -241,6 +241,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 None,
                 FormItemKind::Switch,
             ),
+            FormItem::new(
+                FormItemKey::Simple(name_of!(chat_compact_mode in AppUiConfig)),
+                "Chat: Compact mode",
+                None,
+                FormItemKind::Switch,
+            ),
         ]),
     );
 
@@ -568,9 +574,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 },
                 "Generate private key",
                 Some("WARNING! To communicate with other nodes, you need to exchange keys again."),
-                FormItemKind::Button(|_| {
-                    FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
-                }),
+                FormItemKind::Button(|_| FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))),
             )
             .with_formatter(|_| "<REGENERATE>".to_owned()),
             FormItem::new(
@@ -623,9 +627,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 },
                 "  #1 Generate Key",
                 None,
-                FormItemKind::Button(|_| {
-                    FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
-                }),
+                FormItemKind::Button(|_| FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))),
             )
             .with_formatter(|_| "<REGENERATE>".to_owned()),
             FormItem::new(
@@ -678,9 +680,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 },
                 "  #2 Generate Key",
                 None,
-                FormItemKind::Button(|_| {
-                    FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
-                }),
+                FormItemKind::Button(|_| FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))),
             )
             .with_formatter(|_| "<REGENERATE>".to_owned()),
             FormItem::new(
@@ -733,9 +733,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 },
                 "  #3 Generate Key",
                 None,
-                FormItemKind::Button(|_| {
-                    FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))
-                }),
+                FormItemKind::Button(|_| FormValue::from(Vec::from(rand::rng().random::<[u8; 32]>()))),
             )
             .with_formatter(|_| "<REGENERATE>".to_owned()),
             FormItem::new(

@@ -316,6 +316,17 @@ pub fn pad_center(s: &str, width: usize) -> String {
     format!("{}{}{}", "\u{A0}".repeat(left), s, "\u{A0}".repeat(right))
 }
 
+pub fn pad_left(s: &str, width: usize) -> String {
+    let w = unicode_width::UnicodeWidthStr::width(s);
+    if w >= width {
+        return s.to_string();
+    }
+
+    let padding = width - w;
+
+    format!("{}{}", "\u{A0}".repeat(padding), s,)
+}
+
 fn trim_lines<I, S>(lines: I) -> Vec<String>
 where
     I: IntoIterator<Item = S>,
@@ -423,11 +434,14 @@ pub fn hops_to_spans<'a>(provider: &impl HopsSnrRssiAware, my: bool) -> Vec<Span
         (Some(h), _) => (1..=7)
             .map(|i| match (h, i <= h) {
                 (1..=3, true) => Span::from("❱").green(),
+                (1..=3, false) => Span::from("❱").green().dim(),
                 (4..=5, true) => Span::from("❱").yellow(),
+                (4..=5, false) => Span::from("❱").yellow().dim(),
                 (6..=7, true) => Span::from("❱").red(),
-                _ => Span::from("❱").dark_gray().dim(),
+                (6..=7, false) => Span::from("❱").red().dim(),
+                _ => unreachable!(),
             })
-            .chain([Span::from(" "), Span::from(h.to_string()).dark_gray()])
+            .chain([Span::from(" "), Span::from(h.to_string()).dim()])
             .collect(),
         _ => vec![Span::from("unknown").dark_gray()],
     }
@@ -445,6 +459,18 @@ pub fn short_name_to_span(node: &Node, my: bool) -> Span<'_> {
         } else {
             Style::new().on_green()
         })
+}
+
+pub fn short_name_to_span_compact(node: &Node, my: bool) -> Span<'_> {
+    Span::from(pad_left(&node.short_name(), 4)).fg(if my {
+        Color::Blue
+    } else if node.user.is_none() {
+        Color::Yellow
+    } else if node.id() == "?" {
+        Color::Red
+    } else {
+        Color::Green
+    })
 }
 
 pub fn last_heard_to_spans(node: &Node, my: bool) -> Vec<Span<'_>> {

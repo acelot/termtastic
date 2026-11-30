@@ -24,20 +24,14 @@ use tracing::Level;
 use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Hash, Default)]
+#[serde(default)]
 pub struct AppConfig {
-    #[serde(default)]
     pub active_tab: Tab,
-    #[serde(default)]
     pub active_device: Option<Device>,
-    #[serde(default)]
     pub devices: BTreeSet<Device>,
-    #[serde(default)]
     pub nodes_sort_by: NodesSortBy,
-    #[serde(default)]
     pub nodes_filter: String,
-    #[serde(default)]
     pub ui_config: AppUiConfig,
-    #[serde(default)]
     pub general_config: AppGeneralConfig,
 }
 
@@ -56,20 +50,18 @@ impl From<&State> for AppConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash, Default)]
+#[serde(default)]
 pub struct AppUiConfig {
-    #[serde(default)]
     pub is_top_padding_hidden: bool,
-    #[serde(default)]
     pub is_bottom_padding_hidden: bool,
-    #[serde(default)]
     pub is_left_padding_reduced: bool,
-    #[serde(default)]
     pub is_right_padding_reduced: bool,
+    pub chat_compact_mode: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash, Default)]
+#[serde(default)]
 pub struct AppGeneralConfig {
-    #[serde(default)]
     pub disable_update_check: bool,
 }
 

@@ -27,7 +27,7 @@ pub struct MessageWidget<'a> {
 impl<'a> MessageWidget<'a> {
     pub fn new(data: MessageWidgetData<'a>) -> Self {
         let message_paragraph = get_text_paragraph(data.message, data.replying_message);
-        let reactions_line = get_reactions_line(data.reactions.clone());
+        let reactions_line = get_reactions_line(&data.reactions);
 
         Self {
             data,
@@ -239,7 +239,7 @@ fn get_text_paragraph<'a>(message: &'a Message, replied_message: Option<&'a Mess
     Paragraph::new(reply_line.into_iter().chain(text_lines).collect::<Vec<Line<'_>>>()).wrap(Wrap { trim: false })
 }
 
-fn get_reactions_line<'a>(reactions: Vec<&'a Message>) -> Line<'a> {
+fn get_reactions_line<'a>(reactions: &Vec<&'a Message>) -> Line<'a> {
     let summary = reactions
         .iter()
         .sorted_by_key(|r| r.datetime)

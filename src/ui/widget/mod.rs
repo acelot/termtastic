@@ -1,5 +1,6 @@
 mod clock;
 mod columns;
+mod compact_message;
 mod device;
 mod device_metrics_graph;
 mod emoji_selector;
@@ -33,6 +34,7 @@ mod uptime;
 
 pub use clock::*;
 pub use columns::*;
+pub use compact_message::*;
 pub use device::*;
 pub use device_metrics_graph::*;
 pub use emoji_selector::*;
