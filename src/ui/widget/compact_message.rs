@@ -38,14 +38,12 @@ impl<'a> CompactMessageWidget<'a> {
     }
 
     pub fn height(&self, width: u16) -> u16 {
-        let text_height = self.message_paragraph.line_count(
+        self.message_paragraph.line_count(
             width
-                .saturating_sub(4 + 1 + 1 + 2)
-                .saturating_sub(10)
+                .saturating_sub(4 + 1 + 1 + 3)
+                .saturating_sub(9)
                 .saturating_sub(self.datetime_line.width() as u16),
-        ) as u16;
-
-        text_height
+        ) as u16
     }
 }
 
@@ -74,13 +72,13 @@ impl<'a> Widget for CompactMessageWidget<'a> {
         let block_area = block.inner(area);
         block.render(area, buf);
 
-        let [node_area, _, message_area, _, hops_area, _, datetime_area] = Layout::horizontal([
+        let [node_area, _, message_area, _, hops_area, gap_area, datetime_area] = Layout::horizontal([
             Constraint::Length(4), // node
             Constraint::Length(1),
             Constraint::Fill(1), // message
             Constraint::Length(1),
-            Constraint::Length(10),
-            Constraint::Length(2),
+            Constraint::Length(9), // hops
+            Constraint::Length(3),
             Constraint::Length(self.datetime_line.width() as u16),
         ])
         .areas(block_area);
@@ -88,6 +86,7 @@ impl<'a> Widget for CompactMessageWidget<'a> {
         short_name_to_span_compact(self.data.node, self.data.is_my_node).render(node_area, buf);
         self.message_paragraph.render(message_area, buf);
         self.hops_line.render(hops_area, buf);
+        Span::from(" · ").dim().render(gap_area, buf);
         self.datetime_line.render(datetime_area, buf);
     }
 }
@@ -202,5 +201,5 @@ fn get_hops_line<'a>(message: &'a Message, is_my_node: bool) -> Line<'a> {
 }
 
 fn get_datetime_line<'a>(datetime: Timestamp) -> Line<'a> {
-    Line::from(Span::from(humanize_datetime(to_local(datetime)).dim()))
+    Line::from(humanize_datetime(to_local(datetime))).dim()
 }
