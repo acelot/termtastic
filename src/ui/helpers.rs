@@ -370,21 +370,18 @@ pub fn humanize_time_delta<'a>(delta: SignedDuration) -> Vec<Span<'a>> {
     if delta.as_mins() < 60 {
         return vec![
             Span::from(format!("{}m", delta.as_mins())).yellow(),
-            Span::from(" ago").dark_gray(),
+            Span::from(" ago").dim(),
         ];
     }
 
     if delta.as_hours() < 48 {
-        return vec![
-            Span::from(format!("{}h", delta.as_hours())),
-            Span::from(" ago").dark_gray(),
-        ];
+        return vec![Span::from(format!("{}h", delta.as_hours())), Span::from(" ago").dim()];
     }
 
     if delta.as_hours() / 24 < 7 {
         return vec![
-            Span::from(format!("{}d", delta.as_hours() / 24)).dark_gray(),
-            Span::from(" ago").dark_gray(),
+            Span::from(format!("{}d", delta.as_hours() / 24)).dim(),
+            Span::from(" ago").dim(),
         ];
     }
 
@@ -478,7 +475,7 @@ pub fn last_heard_to_spans(node: &Node, my: bool) -> Vec<Span<'_>> {
     match node.last_heard {
         Some(_) if my => vec![Span::from("now").blue()],
         Some(dt) => humanize_time_delta(Timestamp::now().duration_since(dt)),
-        None => vec![Span::from("?").dark_gray()],
+        None => vec![Span::from("?").dim()],
     }
 }
 

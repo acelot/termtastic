@@ -8,29 +8,6 @@ use crate::{state::ChatState, ui::prelude::*};
 const INPUT_VALUE_MAX_LENGTH: usize = 200;
 const VALID_INPUT_LENGTH: RangeInclusive<usize> = 1..=INPUT_VALUE_MAX_LENGTH;
 
-enum MessageItem<'a> {
-    Full(MessageWidget<'a>),
-    Compact(CompactMessageWidget<'a>),
-}
-
-impl MessageItem<'_> {
-    fn height(&self, width: u16) -> u16 {
-        match self {
-            Self::Full(widget) => widget.height(width).0,
-            Self::Compact(widget) => widget.height(width),
-        }
-    }
-}
-
-impl Widget for MessageItem<'_> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
-        match self {
-            Self::Full(widget) => widget.render(area, buf),
-            Self::Compact(widget) => widget.render(area, buf),
-        }
-    }
-}
-
 pub struct Messenger<'a> {
     list_states: HashMap<Chat, ListState>,
     input_widgets: HashMap<Chat, TextArea<'a>>,
@@ -558,6 +535,29 @@ impl<'a> Screen for Messenger<'a> {
                 frame.buffer_mut(),
                 &mut self.message_info_state,
             );
+        }
+    }
+}
+
+enum MessageItem<'a> {
+    Full(MessageWidget<'a>),
+    Compact(CompactMessageWidget<'a>),
+}
+
+impl MessageItem<'_> {
+    fn height(&self, width: u16) -> u16 {
+        match self {
+            Self::Full(widget) => widget.height(width).0,
+            Self::Compact(widget) => widget.height(width),
+        }
+    }
+}
+
+impl Widget for MessageItem<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        match self {
+            Self::Full(widget) => widget.render(area, buf),
+            Self::Compact(widget) => widget.render(area, buf),
         }
     }
 }

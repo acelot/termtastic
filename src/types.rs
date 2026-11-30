@@ -57,6 +57,7 @@ pub struct AppUiConfig {
     pub is_left_padding_reduced: bool,
     pub is_right_padding_reduced: bool,
     pub chat_compact_mode: bool,
+    pub nodes_compact_mode: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash, Default)]
@@ -924,7 +925,7 @@ pub struct Message {
 
 impl Message {
     pub fn text_oneline(&self) -> String {
-        self.text.lines().join(" ")
+        self.text.lines().join("⏎")
     }
 }
 

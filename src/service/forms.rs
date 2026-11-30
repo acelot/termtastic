@@ -247,6 +247,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 None,
                 FormItemKind::Switch,
             ),
+            FormItem::new(
+                FormItemKey::Simple(name_of!(nodes_compact_mode in AppUiConfig)),
+                "Nodes: Compact mode",
+                None,
+                FormItemKind::Switch,
+            ),
         ]),
     );
 

@@ -175,9 +175,10 @@ fn get_text_paragraph<'a>(
 
     for line in message.text.to_hyperlinked_lines() {
         if !is_first {
-            spans.push(Span::from(" "));
-            is_first = false;
+            spans.push(Span::from("⏎").dim());
         }
+
+        is_first = false;
 
         spans.extend(line.spans);
     }
