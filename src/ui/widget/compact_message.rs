@@ -3,7 +3,7 @@ use ratatui::{
     layout::*,
     prelude::*,
     text::{Line, Span, ToSpan},
-    widgets::{Block, Paragraph, Widget, Wrap},
+    widgets::{Paragraph, Widget, Wrap},
 };
 use tracing_unwrap::OptionExt;
 use uuid::Uuid;
@@ -29,7 +29,13 @@ pub struct CompactMessageWidget<'a> {
 
 impl<'a> CompactMessageWidget<'a> {
     pub fn new(data: CompactMessageWidgetData<'a>) -> Self {
-        let message_paragraph = get_text_paragraph(data.message, data.replying_node, &data.reactions);
+        let message_paragraph = get_text_paragraph(
+            data.message,
+            data.replying_node,
+            &data.reactions,
+            data.is_selected,
+            data.is_highlighted,
+        );
         let hops_line = get_hops_line(data.message, data.is_my_node);
         let datetime_line = get_datetime_line(data.message.datetime);
 
@@ -65,17 +71,6 @@ impl<'a> Widget for CompactMessageWidget<'a> {
             height,
         };
 
-        let mut block = Block::new();
-
-        if self.data.is_highlighted {
-            block = block.bg(Color::Cyan).fg(Color::White);
-        } else if self.data.is_selected {
-            block = block.reversed();
-        }
-
-        let block_area = block.inner(area);
-        block.render(area, buf);
-
         let [node_area, _, message_area, _, hops_area, gap_area, datetime_area] = Layout::horizontal([
             Constraint::Length(4), // node
             Constraint::Length(1),
@@ -85,9 +80,16 @@ impl<'a> Widget for CompactMessageWidget<'a> {
             Constraint::Length(3),
             Constraint::Length(self.datetime_line.width() as u16),
         ])
-        .areas(block_area);
+        .areas(area);
 
-        short_name_to_span_compact(self.data.node, self.data.is_my_node).render(node_area, buf);
+        short_name_to_span_compact(self.data.node, self.data.is_my_node)
+            .add_modifier(if self.data.is_selected {
+                Modifier::REVERSED
+            } else {
+                Modifier::empty()
+            })
+            .render(node_area, buf);
+
         self.message_paragraph.render(message_area, buf);
         self.hops_line.render(hops_area, buf);
         Span::from(" · ").dim().render(gap_area, buf);
@@ -152,11 +154,20 @@ fn get_text_paragraph<'a>(
     message: &'a Message,
     replying_node: Option<&'a Node>,
     reactions: &Vec<&'a Message>,
+    is_selected: bool,
+    is_highlighted: bool,
 ) -> Paragraph<'a> {
     let mut spans: Vec<Span<'_>> = Vec::new();
 
     if let Some(rep_node) = replying_node {
-        spans.push(Span::from(format!("@{}", rep_node.short_name())).magenta());
+        spans.push(Span::from(format!("@{}", rep_node.short_name())).fg(if is_highlighted {
+            Color::White
+        } else if is_selected {
+            Color::Black
+        } else {
+            Color::Magenta
+        }));
+
         spans.push(" ".to_span());
     }
 
@@ -177,7 +188,15 @@ fn get_text_paragraph<'a>(
         lines.push(reactions_to_line(reactions));
     }
 
-    Paragraph::new(lines).wrap(Wrap { trim: false })
+    Paragraph::new(lines)
+        .style(if is_highlighted {
+            Style::new().white().on_cyan()
+        } else if is_selected {
+            Style::new().black().on_yellow()
+        } else {
+            Style::default()
+        })
+        .wrap(Wrap { trim: false })
 }
 
 fn get_hops_line<'a>(message: &'a Message, is_my_node: bool) -> Line<'a> {
