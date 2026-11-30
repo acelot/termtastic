@@ -13,8 +13,13 @@ use uuid::Uuid;
 use crate::{
     state::State,
     types::{Message, Node, UNKNOWN_NODE},
-    ui::helpers::{delivery_state_to_span, hops_to_spans, humanize_datetime, short_name_to_span_compact, to_local},
+    ui::helpers::{
+        StringExt, delivery_state_to_span, hops_to_spans, humanize_datetime, short_name_to_span_compact, to_local,
+    },
 };
+
+const HOPS_LINE_MIN_WIDTH: usize = 9;
+const HOPS_LINE_MAX_WIDTH: usize = 16;
 
 pub struct CompactMessageWidget<'a> {
     data: CompactMessageWidgetData<'a>,
@@ -41,7 +46,7 @@ impl<'a> CompactMessageWidget<'a> {
         self.message_paragraph.line_count(
             width
                 .saturating_sub(4 + 1 + 1 + 3)
-                .saturating_sub(9)
+                .saturating_sub(self.hops_line.width().clamp(HOPS_LINE_MIN_WIDTH, HOPS_LINE_MAX_WIDTH) as u16)
                 .saturating_sub(self.datetime_line.width() as u16),
         ) as u16
     }
@@ -77,7 +82,7 @@ impl<'a> Widget for CompactMessageWidget<'a> {
             Constraint::Length(1),
             Constraint::Fill(1), // message
             Constraint::Length(1),
-            Constraint::Length(9), // hops
+            Constraint::Length(self.hops_line.width().clamp(HOPS_LINE_MIN_WIDTH, HOPS_LINE_MAX_WIDTH) as u16),
             Constraint::Length(3),
             Constraint::Length(self.datetime_line.width() as u16),
         ])
@@ -156,7 +161,16 @@ fn get_text_paragraph<'a>(
         spans.push(" ".to_span());
     }
 
-    spans.push(Span::from(message.text_oneline()));
+    let mut is_first = true;
+
+    for line in message.text.to_hyperlinked_lines() {
+        if !is_first {
+            spans.push(Span::from(" "));
+            is_first = false;
+        }
+
+        spans.extend(line.spans);
+    }
 
     let mut lines = vec![Line::from(spans)];
 
