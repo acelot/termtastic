@@ -1,5 +1,3 @@
-use itertools::Itertools;
-use ordermap::OrderMap;
 use ratatui::{
     layout::*,
     prelude::*,
@@ -12,7 +10,10 @@ use uuid::Uuid;
 use crate::{
     state::State,
     types::{Message, Node, UNKNOWN_NODE},
-    ui::helpers::{StringExt, delivery_state_to_span, hops_to_spans, humanize_datetime, short_name_to_span, to_local},
+    ui::helpers::{
+        StringExt, delivery_state_to_span, hops_to_spans, humanize_datetime, reactions_to_line, short_name_to_span,
+        to_local,
+    },
 };
 
 const REACTIONS_LINE_MAX_WIDTH: usize = 20;
@@ -27,7 +28,7 @@ pub struct MessageWidget<'a> {
 impl<'a> MessageWidget<'a> {
     pub fn new(data: MessageWidgetData<'a>) -> Self {
         let message_paragraph = get_text_paragraph(data.message, data.replying_message);
-        let reactions_line = get_reactions_line(&data.reactions);
+        let reactions_line = reactions_to_line(&data.reactions);
 
         Self {
             data,
@@ -237,30 +238,4 @@ fn get_text_paragraph<'a>(message: &'a Message, replied_message: Option<&'a Mess
     let text_lines: Vec<Line<'_>> = message.text.to_hyperlinked_lines();
 
     Paragraph::new(reply_line.into_iter().chain(text_lines).collect::<Vec<Line<'_>>>()).wrap(Wrap { trim: false })
-}
-
-fn get_reactions_line<'a>(reactions: &Vec<&'a Message>) -> Line<'a> {
-    let summary = reactions
-        .iter()
-        .sorted_by_key(|r| r.datetime)
-        .fold(OrderMap::new(), |mut acc, r| {
-            *acc.entry(&r.text).or_insert(0) += 1;
-            acc
-        });
-
-    #[allow(unstable_name_collisions)]
-    Line::from(
-        summary
-            .into_iter()
-            .map(|(emoji, nodes_count)| {
-                if nodes_count > 1 {
-                    Span::from(format!("{}:{}", emoji, nodes_count)).dark_gray()
-                } else {
-                    emoji.to_span()
-                }
-            })
-            .intersperse(" ".to_span())
-            .collect::<Vec<Span>>(),
-    )
-    .right_aligned()
 }

@@ -4,6 +4,7 @@ use emojis::Emoji;
 use itertools::Itertools;
 use jiff::{SignedDuration, Timestamp, Zoned, tz::TimeZone};
 use meshtastic::protobufs::config;
+use ordermap::OrderMap;
 use ratatui::{
     style::{Color, Modifier, Style, Stylize},
     symbols::scrollbar::Set as ScrollbarSet,
@@ -16,7 +17,7 @@ use std::ops::Add;
 use std::sync::LazyLock;
 use tui_widget_list::ListState;
 
-use crate::types::{ChannelRole, Chat, HopsSnrRssiAware, Node};
+use crate::types::{ChannelRole, Chat, HopsSnrRssiAware, Message, Node};
 use crate::{state::State, types::DeliveryState};
 
 static NEWLINE_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\r?\n|\r").unwrap());
@@ -491,6 +492,46 @@ pub fn delivery_state_to_span<'a>(state: Option<&DeliveryState>) -> Span<'a> {
         Some(DeliveryState::RoutingError(e)) => Span::from(e.as_str_name()).red(),
         None => Span::default(),
     }
+}
+
+pub fn reactions_to_line<'a>(reactions: &Vec<&'a Message>) -> Line<'a> {
+    let summary: OrderMap<&str, usize> =
+        reactions
+            .iter()
+            .sorted_by_key(|r| r.datetime)
+            .fold(OrderMap::new(), |mut acc, r| {
+                *acc.entry(&r.text).or_insert(0usize) += 1;
+                acc
+            });
+
+    let mut spans: Vec<Span<'_>> = Vec::with_capacity(summary.len());
+    let mut is_first = true;
+
+    for (emoji, count) in summary {
+        if !is_first {
+            spans.push(Span::raw(" "));
+        }
+
+        if count > 1 {
+            spans.push(Span::raw(superscript_number(count)).dim());
+        }
+
+        spans.push(Span::raw(emoji));
+
+        is_first = false;
+    }
+
+    Line::from(spans)
+}
+
+pub fn superscript_number(number: usize) -> String {
+    const SUPERSCRIPT_DIGITS: [char; 10] = ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'];
+
+    number
+        .to_string()
+        .chars()
+        .map(|digit| SUPERSCRIPT_DIGITS[digit.to_digit(10).unwrap_or(0) as usize])
+        .collect()
 }
 
 pub trait ListStateExt {

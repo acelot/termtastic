@@ -1,6 +1,4 @@
-use itertools::Itertools;
 use jiff::Timestamp;
-use ordermap::OrderMap;
 use ratatui::{
     layout::*,
     prelude::*,
@@ -14,7 +12,8 @@ use crate::{
     state::State,
     types::{Message, Node, UNKNOWN_NODE},
     ui::helpers::{
-        StringExt, delivery_state_to_span, hops_to_spans, humanize_datetime, short_name_to_span_compact, to_local,
+        StringExt, delivery_state_to_span, hops_to_spans, humanize_datetime, reactions_to_line,
+        short_name_to_span_compact, to_local,
     },
 };
 
@@ -175,35 +174,10 @@ fn get_text_paragraph<'a>(
     let mut lines = vec![Line::from(spans)];
 
     if !reactions.is_empty() {
-        lines.push(get_reactions_line(reactions));
+        lines.push(reactions_to_line(reactions));
     }
 
     Paragraph::new(lines).wrap(Wrap { trim: false })
-}
-
-fn get_reactions_line<'a>(reactions: &Vec<&'a Message>) -> Line<'a> {
-    let summary = reactions
-        .iter()
-        .sorted_by_key(|r| r.datetime)
-        .fold(OrderMap::new(), |mut acc, r| {
-            *acc.entry(&r.text).or_insert(0) += 1;
-            acc
-        });
-
-    #[allow(unstable_name_collisions)]
-    Line::from(
-        summary
-            .into_iter()
-            .map(|(emoji, nodes_count)| {
-                if nodes_count > 1 {
-                    Span::from(format!("{}:{}", emoji, nodes_count)).dim()
-                } else {
-                    emoji.to_span()
-                }
-            })
-            .intersperse(" ".to_span())
-            .collect::<Vec<Span>>(),
-    )
 }
 
 fn get_hops_line<'a>(message: &'a Message, is_my_node: bool) -> Line<'a> {
