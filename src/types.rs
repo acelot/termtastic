@@ -450,8 +450,8 @@ impl From<&meshtastic::protobufs::User> for NodeUser {
     fn from(value: &meshtastic::protobufs::User) -> Self {
         Self {
             id: value.id.clone(),
-            short_name: value.short_name.clone(),
-            long_name: value.long_name.clone(),
+            short_name: value.short_name.sanitized(),
+            long_name: value.long_name.sanitized(),
             role: value.role,
             hw_model: value.hw_model,
             public_key: value.public_key.clone(),
@@ -966,7 +966,7 @@ impl TryFrom<(&meshtastic::protobufs::MeshPacket, &meshtastic::protobufs::Data)>
             to: packet.to,
             channel: packet.channel,
             datetime: timestamp_to_datetime(packet.rx_time).unwrap_or_else(Timestamp::now),
-            text: String::from_utf8(data.payload.clone())?,
+            text: String::from_utf8(data.payload.clone())?.sanitized(),
             is_emoji: data.emoji > 0,
             reactions: Vec::default(),
             hops: packet.hop_start.saturating_sub(packet.hop_limit),
@@ -1697,5 +1697,15 @@ pub fn timestamp_to_datetime(timestamp: Option<u32>) -> Option<Timestamp> {
         Some(0) => None,
         Some(t) => Timestamp::from_second(t as i64).ok(),
         None => None,
+    }
+}
+
+pub trait SanitizeExt {
+    fn sanitized(&self) -> String;
+}
+
+impl SanitizeExt for String {
+    fn sanitized(&self) -> String {
+        self.chars().filter(|c| !c.is_control()).collect()
     }
 }

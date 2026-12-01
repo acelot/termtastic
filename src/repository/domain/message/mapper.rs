@@ -3,7 +3,10 @@ use meshtastic::protobufs::{mesh_packet::TransportMechanism, routing};
 use rusqlite::{ToSql, types::ToSqlOutput};
 use uuid::Uuid;
 
-use crate::{repository::domain::message::Message, types::DeliveryState};
+use crate::{
+    repository::domain::message::Message,
+    types::{DeliveryState, SanitizeExt},
+};
 
 impl From<crate::types::Message> for Message {
     fn from(value: crate::types::Message) -> Self {
@@ -41,7 +44,7 @@ impl TryFrom<Message> for crate::types::Message {
             to: value.to,
             channel: value.channel,
             datetime: value.datetime.parse::<Timestamp>()?,
-            text: value.text,
+            text: value.text.sanitized(),
             is_emoji: value.is_emoji,
             reactions: Vec::default(),
             hops: value.hops,

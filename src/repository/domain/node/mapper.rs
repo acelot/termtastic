@@ -1,4 +1,4 @@
-use crate::types::{Node, NodeUser};
+use crate::types::{Node, NodeUser, SanitizeExt};
 
 impl From<Node> for super::Node {
     fn from(value: Node) -> Self {
@@ -38,8 +38,8 @@ impl From<super::Node> for Node {
             key: value.key,
             user: value.has_user.then_some(NodeUser {
                 id: value.user_id,
-                short_name: value.user_short_name,
-                long_name: value.user_long_name,
+                short_name: value.user_short_name.sanitized(),
+                long_name: value.user_long_name.sanitized(),
                 role: value.user_role,
                 hw_model: value.user_hw_model,
                 public_key: value.user_public_key,
