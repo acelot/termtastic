@@ -1706,6 +1706,8 @@ pub trait SanitizeExt {
 
 impl SanitizeExt for String {
     fn sanitized(&self) -> String {
-        self.chars().filter(|c| !c.is_control()).collect()
+        self.chars()
+            .filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'))
+            .collect()
     }
 }
