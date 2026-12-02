@@ -1,5 +1,9 @@
 name: Termtastic Pipeline
 
+permissions:
+  actions: read
+  contents: read
+
 on:
   push:
     branches: [master, docker-image]

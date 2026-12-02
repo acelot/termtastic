@@ -29,7 +29,7 @@ libdbus-sys = { version = "0.2", features = ["vendored"] }
 single_match = "allow"
 
 [dependencies]
-ansi-to-tui = { version = "8.0" }
+ansi-to-tui = { version = "9.0" }
 anyhow = { version = "1.0" }
 arboard = { version = "3.7", features = ["wayland-data-control"] }
 base64 = { version = "0.23" }
@@ -42,7 +42,7 @@ futures = { version = "0.3.34" }
 hostaddr = { version = "1.1", features = ["serde"] }
 itertools = { version = "0.15.0" }
 jiff = { version = "0.2.46", features = ["serde"] }
-mdns-sd = { version = "0.22.0" }
+mdns-sd = { version = "0.22.1" }
 meshtastic = { git = "https://github.com/acelot/rust-meshtastic.git", rev = "0b51541", features = [
     "bluetooth-le",
 ] }
@@ -51,9 +51,12 @@ ordermap = { version = "1.2", features = ["serde"] }
 paste = { version = "1.0" }
 rand = "0.10.4"
 ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
-ratatui-textarea = { version = "0.9.4" }
+ratatui-textarea = { version = "0.9.5" }
 regex = { version = "1.13" }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+reqwest = { version = "0.12", default-features = false, features = [
+    "json",
+    "rustls-tls",
+] }
 rusqlite = { version = "0.41.1", features = [
     "bundled",
     "hooks",
