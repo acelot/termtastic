@@ -137,10 +137,12 @@ jobs:
       id-token: write
       contents: write
     steps:
-      - name: Download all artifacts
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: termtastic-*
+          merge-multiple: true
 
       - name: List artifacts
         run: ls -la artifacts/
@@ -151,7 +153,7 @@ jobs:
           generate_release_notes: true
           prerelease: false
           files: |
-            artifacts/**/*
+            artifacts/*
 
   update-homebrew:
     name: Update Homebrew tap
@@ -159,10 +161,11 @@ jobs:
     needs: create-release
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
-      - name: Download all artifacts
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
+          pattern: termtastic-*
 
       - name: Checkout tap
         uses: actions/checkout@v6
