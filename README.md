@@ -233,6 +233,16 @@ You can set the delay between escape sequences for `tmux`:
 tmux set -sg escape-time 50
 ```
 
+### How to log raw traffic of a radio connection?
+
+The `meshtastic` crate traces every chunk of raw data read from and written to the radio (serial, TCP or BLE) at `TRACE` level. These records are bridged into the application logger, so you just need to raise the log level for that crate using the `RUST_LOG` environment variable:
+
+```sh
+RUST_LOG=info,meshtastic=trace termtastic
+```
+
+Incoming (`Read data`) and outgoing (`Writing packet data`) packets are shown as byte arrays in the Logs screen and written to the log file in the `logs` subdirectory of the data directory (see `termtastic --help`).
+
 <hr/>
 
 <sub>Meshtastic® is a registered trademark of Meshtastic LLC. termtastic is an independent project and is not affiliated with Meshtastic LLC.</sub>
