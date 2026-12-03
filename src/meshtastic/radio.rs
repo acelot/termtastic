@@ -1,4 +1,4 @@
-use meshtastic::protobufs::{FromRadio, from_radio};
+use meshtastic::protobufs::{self, from_radio};
 use tokio::sync::{broadcast, mpsc};
 use tokio_graceful_shutdown::SubsystemHandle;
 
@@ -21,7 +21,7 @@ impl RadioService {
 
     pub async fn run(
         &mut self,
-        mut radio_rx: mpsc::UnboundedReceiver<FromRadio>,
+        mut radio_rx: mpsc::UnboundedReceiver<protobufs::FromRadio>,
         subsys: &mut SubsystemHandle,
     ) -> anyhow::Result<()> {
         loop {
@@ -43,17 +43,33 @@ impl RadioService {
         }
     }
 
-    fn handle_radio_packet(&mut self, maybe_packet: Option<FromRadio>) -> bool {
+    fn handle_radio_packet(&mut self, maybe_packet: Option<protobufs::FromRadio>) -> bool {
         match maybe_packet {
-            Some(packet) => {
-                if let Some(payload) = packet.payload_variant {
-                    if matches!(payload, from_radio::PayloadVariant::MyInfo(_)) {
-                        tracing::debug!("MyInfo packet received – radio paused");
-                        self.paused = true;
-                    }
-
-                    let _ = self.event_tx.send(MeshtasticEvent::IncomingPacket(Box::new(payload)));
+            Some(protobufs::FromRadio {
+                payload_variant: Some(payload),
+                ..
+            }) => {
+                if matches!(payload, from_radio::PayloadVariant::MyInfo(_)) {
+                    tracing::debug!("MyInfo packet received – radio paused");
+                    self.paused = true;
                 }
+
+                let event = match payload {
+                    from_radio::PayloadVariant::Packet(mesh_packet) => {
+                        MeshtasticEvent::IncomingMeshPacket(Box::new(mesh_packet.into()))
+                    }
+                    payload => MeshtasticEvent::IncomingRadioPacket(Box::new(payload)),
+                };
+
+                let _ = self.event_tx.send(event);
+
+                true
+            }
+            Some(protobufs::FromRadio {
+                id,
+                payload_variant: None,
+            }) => {
+                tracing::debug!("packet #{} have no payload – ignored", id);
 
                 true
             }

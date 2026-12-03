@@ -172,10 +172,11 @@ impl ConnectionService {
                         .state_action_tx
                         .send(StateAction::Toast(Toast::normal("disconnected")));
                 }
-                MeshtasticEvent::IncomingPacket(packet) => {
-                    let packet = &*packet;
+                MeshtasticEvent::IncomingRadioPacket(radio_packet) => {
+                    let _ = self.state_action_tx.send(StateAction::RxIndicatorTrigger);
+                    tracing::debug!("{:?}", radio_packet);
 
-                    match packet {
+                    match *radio_packet {
                         from_radio::PayloadVariant::MyInfo(my_info) => {
                             self.my_node_key = Some(my_info.my_node_num);
 
@@ -192,7 +193,7 @@ impl ConnectionService {
                         from_radio::PayloadVariant::Channel(ch) => {
                             let _ = self.state_action_tx.send(StateAction::ChannelSet {
                                 key: ch.index as u32,
-                                channel: Channel::from(ch),
+                                channel: Channel::from(&ch),
                             });
                         }
                         from_radio::PayloadVariant::ConfigCompleteId(_) => {
@@ -215,21 +216,12 @@ impl ConnectionService {
                                 .state_action_tx
                                 .send(StateAction::Toast(Toast::success("device has been rebooted")));
                         }
-                        from_radio::PayloadVariant::Packet(mesh_packet) => {
-                            let state = self.state_rx.borrow();
-                            let from = state.nodes.get(&mesh_packet.from).map(|n| n.short_name());
-                            let to = state.nodes.get(&mesh_packet.to).map(|n| n.short_name());
-
-                            tracing::debug!("MESH PACKET from=\"{:?}\" to=\"{:?}\": {:?}", from, to, mesh_packet);
-                        }
                         _ => {}
                     }
-
+                }
+                MeshtasticEvent::IncomingMeshPacket(mesh_packet) => {
                     let _ = self.state_action_tx.send(StateAction::RxIndicatorTrigger);
-
-                    if !matches!(packet, from_radio::PayloadVariant::Packet(_)) {
-                        tracing::debug!("PACKET {:?}", packet);
-                    }
+                    tracing::debug!("{:?}", mesh_packet);
                 }
                 MeshtasticEvent::RebootFailed => {
                     let _ = self

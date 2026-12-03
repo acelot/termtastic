@@ -1,18 +1,5 @@
 use itertools::Itertools;
-use meshtastic::Message;
-use meshtastic::protobufs::config::{
-    self, BluetoothConfig, DeviceConfig, DisplayConfig, LoRaConfig, NetworkConfig, PositionConfig, PowerConfig,
-    SecurityConfig,
-};
-use meshtastic::protobufs::module_config::{
-    AmbientLightingConfig, CannedMessageConfig, DetectionSensorConfig, ExternalNotificationConfig, MeshBeaconConfig,
-    MqttConfig, NeighborInfoConfig, RangeTestConfig, SerialConfig, StoreForwardConfig, TakConfig, TelemetryConfig,
-    TrafficManagementConfig,
-};
-use meshtastic::protobufs::{
-    AdminMessage, Channel as MeshtasticChannel, Config, ModuleConfig, PortNum, admin_message, from_radio, mesh_packet,
-    module_config,
-};
+use meshtastic::protobufs::{self, admin_message, from_radio, module_config};
 use ordermap::OrderMap;
 use std::sync::LazyLock;
 use tokio::sync::{broadcast, mpsc, watch};
@@ -24,7 +11,7 @@ use crate::types::{
     SettingsFormState, SettingsItem, Toast, UiEvent,
 };
 use crate::{
-    meshtastic::types::{CommandToMeshtastic, MeshtasticEvent},
+    meshtastic::types::{CommandToMeshtastic, DecodedMeshPacketApp, MeshPacket, MeshtasticEvent},
     state::{State, StateAction},
 };
 
@@ -178,8 +165,11 @@ impl SettingsService {
     fn handle_meshtastic_event(&mut self, event: Result<MeshtasticEvent, broadcast::error::RecvError>) {
         match event {
             Ok(meshtastic_event) => match meshtastic_event {
-                MeshtasticEvent::IncomingPacket(packet) => {
-                    self.handle_meshtastic_packet(*packet);
+                MeshtasticEvent::IncomingRadioPacket(radio_packet) => {
+                    self.handle_radio_packet(*radio_packet);
+                }
+                MeshtasticEvent::IncomingMeshPacket(mesh_packet) => {
+                    self.handle_mesh_packet(*mesh_packet);
                 }
                 MeshtasticEvent::ConfigSaveFailed(form_id)
                 | MeshtasticEvent::ChannelsSaveFailed(form_id)
@@ -217,64 +207,62 @@ impl SettingsService {
         }
     }
 
-    fn handle_meshtastic_packet(&mut self, packet: from_radio::PayloadVariant) {
+    fn handle_radio_packet(&mut self, packet: from_radio::PayloadVariant) {
         match packet {
-            from_radio::PayloadVariant::Config(Config {
+            from_radio::PayloadVariant::Config(protobufs::Config {
                 payload_variant: Some(variant),
             }) => {
                 let _ = self.state_action_tx.send(StateAction::DeviceConfigSet(variant));
             }
-            from_radio::PayloadVariant::ModuleConfig(ModuleConfig {
+            from_radio::PayloadVariant::ModuleConfig(protobufs::ModuleConfig {
                 payload_variant: Some(variant),
             }) => {
                 let _ = self.state_action_tx.send(StateAction::DeviceModuleConfigSet(variant));
             }
-            from_radio::PayloadVariant::Packet(mesh_packet) => match &mesh_packet.payload_variant {
-                Some(mesh_packet::PayloadVariant::Decoded(data)) => match data.portnum() {
-                    PortNum::AdminApp => match AdminMessage::decode(&*data.payload) {
-                        Ok(admin_message) => match admin_message.payload_variant {
-                            Some(admin_message::PayloadVariant::SetConfig(Config {
-                                payload_variant: Some(variant),
-                            })) => {
-                                let _ = self.state_action_tx.send(StateAction::DeviceConfigSet(variant));
-                            }
-                            Some(admin_message::PayloadVariant::SetModuleConfig(ModuleConfig {
-                                payload_variant: Some(variant),
-                            })) => {
-                                let _ = self.state_action_tx.send(StateAction::DeviceModuleConfigSet(variant));
-                            }
-                            Some(admin_message::PayloadVariant::SetChannel(channel)) => {
-                                let _ = self.state_action_tx.send(StateAction::ChannelSet {
-                                    key: channel.index as u32,
-                                    channel: (&channel).into(),
-                                });
-                            }
-                            Some(admin_message::PayloadVariant::RebootSeconds(secs)) => {
-                                let _ = self.state_action_tx.send(StateAction::Toast(Toast::warning(format!(
-                                    "device will be rebooted in {} secs...",
-                                    secs
-                                ))));
-                            }
-                            Some(admin_message::PayloadVariant::ShutdownSeconds(secs)) => {
-                                let _ = self.state_action_tx.send(StateAction::Toast(Toast::warning(format!(
-                                    "device will shutdown in {} secs...",
-                                    secs
-                                ))));
-                            }
-                            Some(admin_message::PayloadVariant::GetCannedMessageModuleMessagesResponse(messages)) => {
-                                let _ = self
-                                    .state_action_tx
-                                    .send(StateAction::DeviceCannedMessagesSet { messages });
-                            }
-                            _ => {}
-                        },
-                        Err(e) => {
-                            tracing::debug!("can't decode AdminMessage payload: {:?}", e);
-                        }
-                    },
-                    _ => {}
-                },
-                _ => {}
+            _ => {}
+        }
+    }
+
+    fn handle_mesh_packet(&mut self, MeshPacket { variant, .. }: MeshPacket) {
+        match variant {
+            crate::meshtastic::types::MeshPacketVariant::Decoded {
+                app: DecodedMeshPacketApp::AdminApp(admin_message),
+                ..
+            } => match admin_message.payload_variant {
+            Some(admin_message::PayloadVariant::SetConfig(protobufs::Config {
+                payload_variant: Some(variant),
+            })) => {
+                let _ = self.state_action_tx.send(StateAction::DeviceConfigSet(variant));
+            }
+            Some(admin_message::PayloadVariant::SetModuleConfig(protobufs::ModuleConfig {
+                payload_variant: Some(variant),
+            })) => {
+                let _ = self.state_action_tx.send(StateAction::DeviceModuleConfigSet(variant));
+            }
+            Some(admin_message::PayloadVariant::SetChannel(channel)) => {
+                let _ = self.state_action_tx.send(StateAction::ChannelSet {
+                    key: channel.index as u32,
+                    channel: (&channel).into(),
+                });
+            }
+            Some(admin_message::PayloadVariant::RebootSeconds(secs)) => {
+                let _ = self.state_action_tx.send(StateAction::Toast(Toast::warning(format!(
+                    "device will be rebooted in {} secs...",
+                    secs
+                ))));
+            }
+            Some(admin_message::PayloadVariant::ShutdownSeconds(secs)) => {
+                let _ = self.state_action_tx.send(StateAction::Toast(Toast::warning(format!(
+                    "device will shutdown in {} secs...",
+                    secs
+                ))));
+            }
+            Some(admin_message::PayloadVariant::GetCannedMessageModuleMessagesResponse(messages)) => {
+                let _ = self
+                    .state_action_tx
+                    .send(StateAction::DeviceCannedMessagesSet { messages });
+            }
+            _ => {}
             },
             _ => {}
         }
@@ -504,14 +492,16 @@ impl SettingsService {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: config::PayloadVariant::Lora(from_formdata::<LoRaConfig>(form_data)?),
+                    config: protobufs::config::PayloadVariant::Lora(from_formdata::<protobufs::config::LoRaConfig>(
+                        form_data,
+                    )?),
                 });
             }
             FormId::RadioChannels => {
                 let channels = from_formdata::<OrderMap<String, Channel>>(form_data)?;
                 let msh_channels = channels
                     .iter()
-                    .map(|(_, ch)| Into::<MeshtasticChannel>::into(ch))
+                    .map(|(_, ch)| Into::<protobufs::Channel>::into(ch))
                     .sorted_by_key(|ch| ch.index)
                     .collect();
 
@@ -527,14 +517,18 @@ impl SettingsService {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: config::PayloadVariant::Security(from_formdata::<SecurityConfig>(form_data)?),
+                    config: protobufs::config::PayloadVariant::Security(from_formdata::<
+                        protobufs::config::SecurityConfig,
+                    >(form_data)?),
                 });
             }
             FormId::DeviceDevice => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: config::PayloadVariant::Device(from_formdata::<DeviceConfig>(form_data)?),
+                    config: protobufs::config::PayloadVariant::Device(
+                        from_formdata::<protobufs::config::DeviceConfig>(form_data)?,
+                    ),
                 });
             }
             FormId::DeviceUser => {
@@ -548,35 +542,45 @@ impl SettingsService {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: config::PayloadVariant::Position(from_formdata::<PositionConfig>(form_data)?),
+                    config: protobufs::config::PayloadVariant::Position(from_formdata::<
+                        protobufs::config::PositionConfig,
+                    >(form_data)?),
                 });
             }
             FormId::DevicePower => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: config::PayloadVariant::Power(from_formdata::<PowerConfig>(form_data)?),
+                    config: protobufs::config::PayloadVariant::Power(from_formdata::<protobufs::config::PowerConfig>(
+                        form_data,
+                    )?),
                 });
             }
             FormId::DeviceDisplay => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: config::PayloadVariant::Display(from_formdata::<DisplayConfig>(form_data)?),
+                    config: protobufs::config::PayloadVariant::Display(from_formdata::<
+                        protobufs::config::DisplayConfig,
+                    >(form_data)?),
                 });
             }
             FormId::DeviceBluetooth => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: config::PayloadVariant::Bluetooth(from_formdata::<BluetoothConfig>(form_data)?),
+                    config: protobufs::config::PayloadVariant::Bluetooth(from_formdata::<
+                        protobufs::config::BluetoothConfig,
+                    >(form_data)?),
                 });
             }
             FormId::DeviceNetwork => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: config::PayloadVariant::Network(from_formdata::<NetworkConfig>(form_data)?),
+                    config: protobufs::config::PayloadVariant::Network(from_formdata::<
+                        protobufs::config::NetworkConfig,
+                    >(form_data)?),
                 });
             }
             FormId::DeviceAdministration => {}
@@ -584,14 +588,16 @@ impl SettingsService {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::Mqtt(from_formdata::<MqttConfig>(form_data)?),
+                    config: module_config::PayloadVariant::Mqtt(from_formdata::<module_config::MqttConfig>(form_data)?),
                 });
             }
             FormId::ModuleSerial => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::Serial(from_formdata::<SerialConfig>(form_data)?),
+                    config: module_config::PayloadVariant::Serial(from_formdata::<module_config::SerialConfig>(
+                        form_data,
+                    )?),
                 });
             }
             FormId::ModuleExternalNotification => {
@@ -599,7 +605,7 @@ impl SettingsService {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
                     config: module_config::PayloadVariant::ExternalNotification(from_formdata::<
-                        ExternalNotificationConfig,
+                        module_config::ExternalNotificationConfig,
                     >(form_data)?),
                 });
             }
@@ -607,23 +613,27 @@ impl SettingsService {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::StoreForward(from_formdata::<StoreForwardConfig>(
-                        form_data,
-                    )?),
+                    config: module_config::PayloadVariant::StoreForward(from_formdata::<
+                        module_config::StoreForwardConfig,
+                    >(form_data)?),
                 });
             }
             FormId::ModuleRangeTest => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::RangeTest(from_formdata::<RangeTestConfig>(form_data)?),
+                    config: module_config::PayloadVariant::RangeTest(from_formdata::<module_config::RangeTestConfig>(
+                        form_data,
+                    )?),
                 });
             }
             FormId::ModuleTelemetry => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::Telemetry(from_formdata::<TelemetryConfig>(form_data)?),
+                    config: module_config::PayloadVariant::Telemetry(from_formdata::<module_config::TelemetryConfig>(
+                        form_data,
+                    )?),
                 });
             }
             FormId::ModuleCannedMessage => {
@@ -637,9 +647,9 @@ impl SettingsService {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::CannedMessage(from_formdata::<CannedMessageConfig>(
-                        &cloned_form_data,
-                    )?),
+                    config: module_config::PayloadVariant::CannedMessage(from_formdata::<
+                        module_config::CannedMessageConfig,
+                    >(&cloned_form_data)?),
                 });
 
                 let _ = self
@@ -653,50 +663,52 @@ impl SettingsService {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::NeighborInfo(from_formdata::<NeighborInfoConfig>(
-                        form_data,
-                    )?),
+                    config: module_config::PayloadVariant::NeighborInfo(from_formdata::<
+                        module_config::NeighborInfoConfig,
+                    >(form_data)?),
                 });
             }
             FormId::ModuleAmbientLighting => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::AmbientLighting(from_formdata::<AmbientLightingConfig>(
-                        form_data,
-                    )?),
+                    config: module_config::PayloadVariant::AmbientLighting(from_formdata::<
+                        module_config::AmbientLightingConfig,
+                    >(form_data)?),
                 });
             }
             FormId::ModuleDetectionSensor => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::DetectionSensor(from_formdata::<DetectionSensorConfig>(
-                        form_data,
-                    )?),
+                    config: module_config::PayloadVariant::DetectionSensor(from_formdata::<
+                        module_config::DetectionSensorConfig,
+                    >(form_data)?),
                 });
             }
             FormId::ModuleTrafficManagement => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::TrafficManagement(from_formdata::<TrafficManagementConfig>(
-                        form_data,
-                    )?),
+                    config: module_config::PayloadVariant::TrafficManagement(from_formdata::<
+                        module_config::TrafficManagementConfig,
+                    >(form_data)?),
                 });
             }
             FormId::ModuleTak => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::Tak(from_formdata::<TakConfig>(form_data)?),
+                    config: module_config::PayloadVariant::Tak(from_formdata::<module_config::TakConfig>(form_data)?),
                 });
             }
             FormId::ModuleMeshBeacon => {
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveModuleConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: module_config::PayloadVariant::MeshBeacon(from_formdata::<MeshBeaconConfig>(form_data)?),
+                    config: module_config::PayloadVariant::MeshBeacon(
+                        from_formdata::<module_config::MeshBeaconConfig>(form_data)?,
+                    ),
                 });
             }
         };

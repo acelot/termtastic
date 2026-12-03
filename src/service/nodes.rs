@@ -3,26 +3,21 @@ use std::time::Duration;
 
 use itertools::Itertools;
 use jiff::Timestamp;
-use meshtastic::protobufs::Position;
-use meshtastic::protobufs::mesh_packet::TransportMechanism;
-use meshtastic::{
-    Message as _,
-    protobufs::{
-        AdminMessage, MeshPacket, PortNum, Telemetry, User, admin_message, from_radio, log_record,
-        mesh_packet::{self},
-    },
-};
+use meshtastic::protobufs::{self, admin_message, from_radio, log_record, mesh_packet};
 use tokio::{
     sync::{broadcast, mpsc, watch},
     time,
 };
 use tokio_graceful_shutdown::SubsystemHandle;
 
-use crate::types::{NodePosition, NodeTelemetry, NodesSortBy, Toast, timestamp_to_datetime};
 use crate::{
-    meshtastic::types::{CommandToMeshtastic, MeshtasticEvent},
+    meshtastic::types::{CommandToMeshtastic, MeshPacketVariant, MeshtasticEvent},
     state::StateAction,
     types::{Node, UiEvent},
+};
+use crate::{
+    meshtastic::types::{DecodedMeshPacketApp, MeshPacket},
+    types::{NodePosition, NodeTelemetry, NodesSortBy, Toast, timestamp_to_datetime},
 };
 use crate::{state::State, ui::helpers::DateTimeExt};
 
@@ -139,7 +134,8 @@ impl NodesService {
     fn handle_meshtastic_event(&mut self, event: Result<MeshtasticEvent, broadcast::error::RecvError>) {
         match event {
             Ok(meshtastic_event) => match meshtastic_event {
-                MeshtasticEvent::IncomingPacket(packet) => self.handle_meshtastic_packet(*packet),
+                MeshtasticEvent::IncomingRadioPacket(radio_packet) => self.handle_radio_packet(*radio_packet),
+                MeshtasticEvent::IncomingMeshPacket(mesh_packet) => self.handle_mesh_packet(*mesh_packet),
                 MeshtasticEvent::NodeInfoBroadcastSent => {
                     let _ = self
                         .state_action_tx
@@ -173,8 +169,8 @@ impl NodesService {
         }
     }
 
-    fn handle_meshtastic_packet(&mut self, packet: from_radio::PayloadVariant) {
-        match packet {
+    fn handle_radio_packet(&mut self, radio_packet: from_radio::PayloadVariant) {
+        match radio_packet {
             from_radio::PayloadVariant::NodeInfo(node_info) => {
                 let _ = self.state_action_tx.send(StateAction::NodesLoaderIncrement);
 
@@ -200,94 +196,6 @@ impl NodesService {
                     }
                 };
             }
-            from_radio::PayloadVariant::Packet(mesh_packet) => {
-                if mesh_packet.transport_mechanism() != TransportMechanism::TransportInternal {
-                    let _ = self.state_action_tx.send(StateAction::NodeInit((&mesh_packet).into()));
-                }
-
-                match &mesh_packet.payload_variant {
-                    Some(mesh_packet::PayloadVariant::Decoded(data)) => match data.portnum() {
-                        PortNum::NodeinfoApp => match User::decode(&*data.payload) {
-                            Ok(user) => {
-                                match Node::try_from((&mesh_packet, &user)) {
-                                    Ok(node) => {
-                                        let _ = self.state_action_tx.send(StateAction::NodeUpdate(node));
-                                    }
-                                    Err(e) => {
-                                        tracing::debug!(
-                                            node_key = mesh_packet.from,
-                                            "can't convert NodeInfo into Node: {:?}",
-                                            e
-                                        );
-                                    }
-                                };
-                            }
-                            Err(e) => {
-                                tracing::debug!("can't decode NodeinfoApp payload: {:?}", e);
-                            }
-                        },
-                        PortNum::AdminApp => match AdminMessage::decode(&*data.payload) {
-                            Ok(admin_message) => match admin_message.payload_variant {
-                                Some(admin_message::PayloadVariant::SetOwner(user)) => {
-                                    let _ = self.state_action_tx.send(StateAction::NodeOwnerSet((&user).into()));
-                                }
-                                Some(admin_message::PayloadVariant::RemoveByNodenum(node_key)) => {
-                                    let _ = self.state_action_tx.send(StateAction::NodeDelete { node_key });
-                                }
-                                _ => {}
-                            },
-                            Err(e) => {
-                                tracing::debug!("can't decode AdminMessage payload: {:?}", e);
-                            }
-                        },
-                        PortNum::TelemetryApp => match Telemetry::decode(&*data.payload) {
-                            Ok(Telemetry {
-                                time,
-                                variant: Some(data),
-                            }) => {
-                                let node_telemetry = NodeTelemetry {
-                                    node_key: mesh_packet.from,
-                                    datetime: timestamp_to_datetime(Some(time)).unwrap_or_else(Timestamp::now),
-                                    variant: data.clone(),
-                                };
-
-                                let _ = self
-                                    .state_action_tx
-                                    .send(StateAction::NodeLastTelemetrySet(node_telemetry));
-                            }
-                            Ok(_) => {
-                                tracing::debug!("TelemetryApp with empty variant");
-                            }
-                            Err(e) => {
-                                tracing::debug!("can't decode TelemetryApp payload: {:?}", e);
-                            }
-                        },
-                        PortNum::PositionApp => match Position::decode(&*data.payload) {
-                            Ok(position) => {
-                                let node_position = NodePosition {
-                                    node_key: mesh_packet.from,
-                                    datetime: mesh_packet
-                                        .rx_time
-                                        .timestamp_to_datetime()
-                                        .unwrap_or_else(Timestamp::now),
-                                    position,
-                                };
-
-                                let _ = self
-                                    .state_action_tx
-                                    .send(StateAction::NodeLastPositionSet(node_position));
-                            }
-                            Err(e) => {
-                                tracing::debug!("can't decode Position payload: {:?}", e);
-                            }
-                        },
-                        _ => {}
-                    },
-                    _ => {}
-                }
-
-                self.send_node_update_last_heard(&mesh_packet);
-            }
             from_radio::PayloadVariant::ClientNotification(notification) => {
                 let _ = self
                     .state_action_tx
@@ -301,7 +209,64 @@ impl NodesService {
         }
     }
 
-    fn send_node_update_last_heard(&self, packet: &MeshPacket) {
+    fn handle_mesh_packet(&mut self, MeshPacket { packet, variant }: MeshPacket) {
+        if packet.transport_mechanism() != mesh_packet::TransportMechanism::TransportInternal {
+            let _ = self.state_action_tx.send(StateAction::NodeInit((&packet).into()));
+        }
+
+        match variant {
+            MeshPacketVariant::Decoded { app, .. } => match app {
+                DecodedMeshPacketApp::NodeinfoApp(user) => {
+                    match Node::try_from((&packet, &user)) {
+                        Ok(node) => {
+                            let _ = self.state_action_tx.send(StateAction::NodeUpdate(node));
+                        }
+                        Err(e) => {
+                            tracing::debug!(node_key = packet.from, "can't convert NodeInfo into Node: {:?}", e);
+                        }
+                    };
+                }
+                DecodedMeshPacketApp::AdminApp(admin_message) => {
+                    match admin_message.payload_variant {
+                        Some(admin_message::PayloadVariant::SetOwner(user)) => {
+                            let _ = self.state_action_tx.send(StateAction::NodeOwnerSet((&user).into()));
+                        }
+                        Some(admin_message::PayloadVariant::RemoveByNodenum(node_key)) => {
+                            let _ = self.state_action_tx.send(StateAction::NodeDelete { node_key });
+                        }
+                        _ => {}
+                    };
+                }
+                DecodedMeshPacketApp::TelemetryApp(protobufs::Telemetry {
+                    time,
+                    variant: Some(telemetry_variant),
+                }) => {
+                    let node_telemetry = NodeTelemetry {
+                        node_key: packet.from,
+                        datetime: timestamp_to_datetime(Some(time)).unwrap_or_else(Timestamp::now),
+                        variant: telemetry_variant.clone(),
+                    };
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::NodeLastTelemetrySet(node_telemetry));
+                }
+                DecodedMeshPacketApp::PositionApp(position) => {
+                    let node_position = NodePosition {
+                        node_key: packet.from,
+                        datetime: packet.rx_time.timestamp_to_datetime().unwrap_or_else(Timestamp::now),
+                        position,
+                    };
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::NodeLastPositionSet(node_position));
+                }
+                _ => {}
+            },
+            _ => {}
+        }
+
         let _ = self.state_action_tx.send(StateAction::NodeUpdateLastHeard {
             node_key: packet.from,
             hops: packet.hop_start.saturating_sub(packet.hop_limit),

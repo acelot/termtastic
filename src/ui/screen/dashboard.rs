@@ -39,6 +39,14 @@ impl Screen for Dashboard {
                     self.scroll_view_state.scroll_down();
                     return true;
                 }
+                KeyCode::Home if modifiers.is_empty() => {
+                    self.scroll_view_state.scroll_to_top();
+                    return true;
+                }
+                KeyCode::End if modifiers.is_empty() => {
+                    self.scroll_view_state.scroll_to_bottom();
+                    return true;
+                }
                 _ => {}
             },
             Event::Mouse(MouseEvent { kind, modifiers, .. }) => match kind {

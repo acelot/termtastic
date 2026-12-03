@@ -2,7 +2,7 @@ use meshtastic::{
     Message,
     api::ConnectedStreamApi,
     packet::{PacketDestination, PacketRouter},
-    protobufs::{Config, FromRadio, MeshPacket, ModuleConfig, PortNum, RouteDiscovery, admin_message, from_radio},
+    protobufs::{self, admin_message},
     types::{EncodedMeshPacketData, MeshChannel, NodeId},
 };
 use std::convert::Infallible;
@@ -35,8 +35,8 @@ pub struct MeshtasticService {
     radio_subsys: Option<NestedSubsystem>,
     radio_resume_tx: Option<mpsc::UnboundedSender<()>>,
     connection_join_handle: Option<JoinHandle<anyhow::Result<()>>>,
-    connection_tx: mpsc::Sender<(mpsc::UnboundedReceiver<FromRadio>, ConnectedStreamApi)>,
-    connection_rx: mpsc::Receiver<(mpsc::UnboundedReceiver<FromRadio>, ConnectedStreamApi)>,
+    connection_tx: mpsc::Sender<(mpsc::UnboundedReceiver<protobufs::FromRadio>, ConnectedStreamApi)>,
+    connection_rx: mpsc::Receiver<(mpsc::UnboundedReceiver<protobufs::FromRadio>, ConnectedStreamApi)>,
 }
 
 impl MeshtasticService {
@@ -245,7 +245,7 @@ impl MeshtasticService {
                             TextMessage::Text(v) => v.clone().into_bytes(),
                             TextMessage::Emoji(e) => e.as_bytes().to_vec(),
                         }),
-                        PortNum::TextMessageApp,
+                        protobufs::PortNum::TextMessageApp,
                         PacketDestination::Broadcast,
                         MeshChannel::from(channel_id),
                         true,                                               // want_ack
@@ -285,7 +285,7 @@ impl MeshtasticService {
                             TextMessage::Text(v) => v.clone().into_bytes(),
                             TextMessage::Emoji(e) => e.as_bytes().to_vec(),
                         }),
-                        PortNum::TextMessageApp,
+                        protobufs::PortNum::TextMessageApp,
                         PacketDestination::Node(NodeId::from(node_num)),
                         MeshChannel::from(0),
                         true,                                               // want_ack
@@ -323,7 +323,7 @@ impl MeshtasticService {
 
                     api.update_config(
                         &mut packet_router,
-                        Config {
+                        protobufs::Config {
                             payload_variant: Some(config),
                         },
                     )
@@ -368,7 +368,7 @@ impl MeshtasticService {
 
                     api.update_module_config(
                         &mut packet_router,
-                        ModuleConfig {
+                        protobufs::ModuleConfig {
                             payload_variant: Some(config),
                         },
                     )
@@ -443,7 +443,7 @@ impl MeshtasticService {
                     .send_mesh_packet(
                         &mut NullPacketRouter {},
                         EncodedMeshPacketData::new(user.encode_to_vec()),
-                        PortNum::NodeinfoApp,
+                        protobufs::PortNum::NodeinfoApp,
                         PacketDestination::Broadcast,
                         MeshChannel::from(channel_id),
                         false, // want_ack
@@ -534,8 +534,8 @@ impl MeshtasticService {
                     .expect_or_log("should be connected")
                     .send_mesh_packet(
                         &mut packet_router,
-                        EncodedMeshPacketData::new(RouteDiscovery::default().encode_to_vec()),
-                        PortNum::TracerouteApp,
+                        EncodedMeshPacketData::new(protobufs::RouteDiscovery::default().encode_to_vec()),
+                        protobufs::PortNum::TracerouteApp,
                         PacketDestination::Node(NodeId::new(node_num)),
                         MeshChannel::from(0),
                         false, // want_ack
@@ -559,7 +559,7 @@ impl MeshtasticService {
 
     fn handle_connection_event(
         &mut self,
-        radio_rx: mpsc::UnboundedReceiver<FromRadio>,
+        radio_rx: mpsc::UnboundedReceiver<protobufs::FromRadio>,
         stream_api: ConnectedStreamApi,
         subsys: &mut SubsystemHandle,
     ) {
@@ -627,7 +627,7 @@ impl MeshtasticService {
             .send_mesh_packet(
                 &mut packet_router,
                 EncodedMeshPacketData::new(packet.encode_to_vec()),
-                PortNum::AdminApp,
+                protobufs::PortNum::AdminApp,
                 PacketDestination::Local,
                 MeshChannel::from(0),
                 false, // want_ack
@@ -645,11 +645,11 @@ impl MeshtasticService {
 struct NullPacketRouter {}
 
 impl PacketRouter<(), Infallible> for NullPacketRouter {
-    fn handle_packet_from_radio(&mut self, _packet: FromRadio) -> Result<(), Infallible> {
+    fn handle_packet_from_radio(&mut self, _packet: protobufs::FromRadio) -> Result<(), Infallible> {
         Ok(())
     }
 
-    fn handle_mesh_packet(&mut self, _packet: MeshPacket) -> Result<(), Infallible> {
+    fn handle_mesh_packet(&mut self, _packet: protobufs::MeshPacket) -> Result<(), Infallible> {
         Ok(())
     }
 
@@ -670,18 +670,19 @@ enum RetransmitPacketRouterErr {
 }
 
 impl<'a> PacketRouter<(), RetransmitPacketRouterErr> for RetransmitPacketRouter<'a> {
-    fn handle_packet_from_radio(&mut self, packet: FromRadio) -> Result<(), RetransmitPacketRouterErr> {
+    fn handle_packet_from_radio(&mut self, packet: protobufs::FromRadio) -> Result<(), RetransmitPacketRouterErr> {
         if let Some(payload) = packet.payload_variant {
-            let _ = self.event_tx.send(MeshtasticEvent::IncomingPacket(Box::new(payload)));
+            let _ = self
+                .event_tx
+                .send(MeshtasticEvent::IncomingRadioPacket(Box::new(payload)));
         }
 
         Ok(())
     }
 
-    fn handle_mesh_packet(&mut self, packet: MeshPacket) -> Result<(), RetransmitPacketRouterErr> {
-        self.event_tx.send(MeshtasticEvent::IncomingPacket(Box::new(
-            from_radio::PayloadVariant::Packet(packet),
-        )))?;
+    fn handle_mesh_packet(&mut self, packet: protobufs::MeshPacket) -> Result<(), RetransmitPacketRouterErr> {
+        self.event_tx
+            .send(MeshtasticEvent::IncomingMeshPacket(Box::new(packet.into())))?;
 
         Ok(())
     }

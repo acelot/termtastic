@@ -1,24 +1,19 @@
 use std::time::Instant;
 
 use jiff::Timestamp;
-use meshtastic::{
-    Message as _,
-    protobufs::{
-        PortNum, Routing,
-        from_radio::PayloadVariant,
-        mesh_packet::{self, AckProofStatus},
-        routing,
-    },
-};
+use meshtastic::protobufs::{Routing, from_radio::PayloadVariant, mesh_packet::AckProofStatus, routing};
 use tokio::sync::{broadcast, mpsc, watch};
 use tokio_graceful_shutdown::SubsystemHandle;
 use tracing_unwrap::OptionExt;
 
-use crate::types::{Chat, UNKNOWN_NODE};
 use crate::{
-    meshtastic::types::{CommandToMeshtastic, MeshtasticEvent, TextMessage},
+    meshtastic::types::{CommandToMeshtastic, MeshPacketVariant, MeshtasticEvent, TextMessage},
     state::StateAction,
     types::{Message, Toast, UiEvent},
+};
+use crate::{
+    meshtastic::types::{DecodedMeshPacketApp, MeshPacket},
+    types::{Chat, UNKNOWN_NODE},
 };
 use crate::{state::State, ui::helpers::DateTimeExt};
 
@@ -171,8 +166,11 @@ impl ChatService {
     fn handle_meshtastic_event(&mut self, event: Result<MeshtasticEvent, broadcast::error::RecvError>) {
         match event {
             Ok(meshtastic_event) => match meshtastic_event {
-                MeshtasticEvent::IncomingPacket(packet) => {
-                    self.handle_meshtastic_packet(*packet);
+                MeshtasticEvent::IncomingRadioPacket(radio_packet) => {
+                    self.handle_radio_packet(*radio_packet);
+                }
+                MeshtasticEvent::IncomingMeshPacket(mesh_packet) => {
+                    self.handle_mesh_packet(*mesh_packet);
                 }
                 MeshtasticEvent::MessageRejected(e) => {
                     tracing::error!("message rejected: {}", e);
@@ -190,115 +188,93 @@ impl ChatService {
         }
     }
 
-    fn handle_meshtastic_packet(&mut self, payload_variant: PayloadVariant) {
+    fn handle_radio_packet(&mut self, payload_variant: PayloadVariant) {
         match payload_variant {
             PayloadVariant::QueueStatus(status) => {
                 let _ = self.state_action_tx.send(StateAction::MessageSending {
                     packet_id: status.mesh_packet_id,
                 });
             }
-            PayloadVariant::Packet(packet) => match &packet.payload_variant {
-                Some(mesh_packet::PayloadVariant::Decoded(data)) => match data.portnum() {
-                    PortNum::RoutingApp => match Routing::decode(&*data.payload) {
-                        Ok(Routing {
-                            variant: Some(routing::Variant::ErrorReason(e)),
-                            ..
-                        }) => {
-                            let my_node_key = self.state_rx.borrow().my_node_key;
+            _ => {}
+        }
+    }
 
-                            if Some(packet.to) == my_node_key {
-                                match routing::Error::try_from(e) {
-                                    Ok(routing::Error::None) => {
-                                        let is_implicit_ack = Some(packet.from) == my_node_key;
+    fn handle_mesh_packet(&mut self, MeshPacket { packet, variant }: MeshPacket) {
+        let my_node_key = self.state_rx.borrow().my_node_key;
 
-                                        let _ = self.state_action_tx.send(if is_implicit_ack {
-                                            StateAction::MessageDeliveredToMesh {
-                                                packet_id: data.request_id,
-                                            }
-                                        } else {
-                                            match packet.ack_proof_status() {
-                                                AckProofStatus::AckProofValid => {
-                                                    StateAction::MessageDeliveredToRecipientProven {
-                                                        packet_id: data.request_id,
-                                                    }
-                                                }
-                                                AckProofStatus::AckProofInvalid => {
-                                                    StateAction::MessageDeliveryProofFailed {
-                                                        packet_id: data.request_id,
-                                                    }
-                                                }
-                                                AckProofStatus::AckProofAbsent | AckProofStatus::AckProofNoKey => {
-                                                    StateAction::MessageDeliveredToRecipient {
-                                                        packet_id: data.request_id,
-                                                    }
-                                                }
-                                            }
-                                        });
-                                    }
-                                    Ok(error) => {
-                                        let _ = self.state_action_tx.send(StateAction::MessageRoutingError {
-                                            packet_id: data.request_id,
-                                            error,
-                                            datetime: packet
-                                                .rx_time
-                                                .timestamp_to_datetime()
-                                                .unwrap_or_else(Timestamp::now),
-                                        });
-                                    }
-                                    Err(_) => {
-                                        tracing::warn!(
-                                            message_id = data.request_id,
-                                            "unknown routing error code: {}",
-                                            e
-                                        );
-                                    }
+        match variant {
+            MeshPacketVariant::Decoded {
+                data,
+                app:
+                    DecodedMeshPacketApp::RoutingApp(Routing {
+                        variant: Some(routing::Variant::ErrorReason(e)),
+                        ..
+                    }),
+            } if Some(packet.to) == my_node_key => match routing::Error::try_from(e) {
+                Ok(routing::Error::None) => {
+                    let is_implicit_ack = Some(packet.from) == my_node_key;
+
+                    let _ = self.state_action_tx.send(if is_implicit_ack {
+                        StateAction::MessageDeliveredToMesh {
+                            packet_id: data.request_id,
+                        }
+                    } else {
+                        match packet.ack_proof_status() {
+                            AckProofStatus::AckProofValid => StateAction::MessageDeliveredToRecipientProven {
+                                packet_id: data.request_id,
+                            },
+                            AckProofStatus::AckProofInvalid => StateAction::MessageDeliveryProofFailed {
+                                packet_id: data.request_id,
+                            },
+                            AckProofStatus::AckProofAbsent | AckProofStatus::AckProofNoKey => {
+                                StateAction::MessageDeliveredToRecipient {
+                                    packet_id: data.request_id,
                                 }
                             }
                         }
-                        Err(e) => {
-                            tracing::debug!("can't decode RoutingApp payload: {:?}", e);
-                        }
-                        _ => {}
-                    },
-                    PortNum::TextMessageApp | PortNum::ReplyApp => {
-                        match Message::try_from((&packet, data)) {
-                            Ok(message) => {
-                                let _ = self.state_action_tx.send(StateAction::MessageAdd(message));
-                            }
-                            Err(e) => tracing::warn!(
-                                packet_id = packet.id,
-                                node_from = packet.from,
-                                node_to = packet.to,
-                                channel = packet.channel,
-                                "can't convert packet into message: {}",
-                                e
-                            ),
-                        };
-                    }
-                    PortNum::RangeTestApp => {
-                        let state = self.state_rx.borrow();
-                        let text = String::from_utf8(data.payload.clone()).unwrap_or("can't decode payload".to_owned());
-                        let node = state.nodes.get(&packet.from).unwrap_or(&UNKNOWN_NODE);
-
-                        tracing::info!(
-                            packet_id = packet.id,
-                            node_from = packet.from,
-                            node_to = packet.to,
-                            channel = packet.channel,
-                            "RANGE TEST from [{}] {} ({}), text: \"{}\", hops: {}, snr: {}, rssi: {:?}",
-                            node.short_name(),
-                            node.long_name(),
-                            node.hw_model(),
-                            text,
-                            packet.hop_start.saturating_sub(packet.hop_limit),
-                            packet.rx_snr,
-                            packet.rx_rssi,
-                        );
-                    }
-                    _ => {}
-                },
-                _ => {}
+                    });
+                }
+                Ok(error) => {
+                    let _ = self.state_action_tx.send(StateAction::MessageRoutingError {
+                        packet_id: data.request_id,
+                        error,
+                        datetime: packet.rx_time.timestamp_to_datetime().unwrap_or_else(Timestamp::now),
+                    });
+                }
+                Err(_) => {
+                    tracing::warn!(message_id = data.request_id, "unknown routing error code: {}", e);
+                }
             },
+            MeshPacketVariant::Decoded {
+                data,
+                app: DecodedMeshPacketApp::TextMessageApp(text) | DecodedMeshPacketApp::ReplyApp(text),
+            } => {
+                let _ = self
+                    .state_action_tx
+                    .send(StateAction::MessageAdd(Message::from((&packet, &data, &text))));
+            }
+            MeshPacketVariant::Decoded {
+                app: DecodedMeshPacketApp::RangeTestApp(text),
+                ..
+            } => {
+                let state = self.state_rx.borrow();
+                let node = state.nodes.get(&packet.from).unwrap_or(&UNKNOWN_NODE);
+
+                tracing::info!(
+                    packet_id = packet.id,
+                    node_from = packet.from,
+                    node_to = packet.to,
+                    channel = packet.channel,
+                    "RANGE TEST from [{}] {} ({}), text: \"{}\", hops: {}, snr: {}, rssi: {:?}",
+                    node.short_name(),
+                    node.long_name(),
+                    node.hw_model(),
+                    text,
+                    packet.hop_start.saturating_sub(packet.hop_limit),
+                    packet.rx_snr,
+                    packet.rx_rssi,
+                );
+            }
             _ => {}
         }
     }

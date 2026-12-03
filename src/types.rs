@@ -947,17 +947,21 @@ impl HopsSnrRssiAware for Message {
     }
 }
 
-impl TryFrom<(&meshtastic::protobufs::MeshPacket, &meshtastic::protobufs::Data)> for Message {
-    type Error = anyhow::Error;
-
-    fn try_from(
-        (packet, data): (&meshtastic::protobufs::MeshPacket, &meshtastic::protobufs::Data),
-    ) -> Result<Self, Self::Error> {
-        if data.payload.is_empty() {
-            return Err(anyhow!("payload is empty"));
-        }
-
-        Ok(Self {
+impl
+    From<(
+        &meshtastic::protobufs::MeshPacket,
+        &meshtastic::protobufs::Data,
+        &String,
+    )> for Message
+{
+    fn from(
+        (packet, data, text): (
+            &meshtastic::protobufs::MeshPacket,
+            &meshtastic::protobufs::Data,
+            &String,
+        ),
+    ) -> Self {
+        Self {
             id: Uuid::now_v7(),
             reply_id: Uuid::nil(),
             packet_id: packet.id,
@@ -966,7 +970,7 @@ impl TryFrom<(&meshtastic::protobufs::MeshPacket, &meshtastic::protobufs::Data)>
             to: packet.to,
             channel: packet.channel,
             datetime: timestamp_to_datetime(packet.rx_time).unwrap_or_else(Timestamp::now),
-            text: String::from_utf8(data.payload.clone())?.sanitized(),
+            text: text.clone().sanitized(),
             is_emoji: data.emoji > 0,
             reactions: Vec::default(),
             hops: packet.hop_start.saturating_sub(packet.hop_limit),
@@ -975,7 +979,7 @@ impl TryFrom<(&meshtastic::protobufs::MeshPacket, &meshtastic::protobufs::Data)>
             delivery_state: None,
             transport_mechanism: packet.transport_mechanism(),
             via_mqtt: packet.via_mqtt,
-        })
+        }
     }
 }
 

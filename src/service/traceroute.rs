@@ -2,26 +2,18 @@ use std::time::Duration;
 
 use itertools::Itertools;
 use jiff::Timestamp;
-use meshtastic::{
-    Message as _,
-    protobufs::{
-        PortNum, RouteDiscovery, from_radio, log_record,
-        mesh_packet::{self, TransportMechanism},
-    },
-};
+use meshtastic::protobufs::{from_radio, log_record, mesh_packet};
 use tokio::{
     sync::{broadcast, mpsc, watch},
     time,
 };
 use tokio_graceful_shutdown::SubsystemHandle;
 
-use crate::types::{Toast, TracerouteItem};
 use crate::{
-    meshtastic::types::{CommandToMeshtastic, MeshtasticEvent},
-    state::StateAction,
-    types::{UNKNOWN_NODE, UiEvent},
+    meshtastic::types::{CommandToMeshtastic, DecodedMeshPacketApp, MeshPacket, MeshtasticEvent},
+    state::{State, StateAction},
+    types::{Toast, TracerouteItem, TracerouteState, UNKNOWN_NODE, UiEvent},
 };
-use crate::{state::State, types::TracerouteState};
 
 const CHECK_TRACEROUTE_INTERVAL_MILLIS: u64 = 500;
 const TRACEROUTE_TIMEOUT_SECS: i64 = 60;
@@ -129,7 +121,8 @@ impl TracerouteService {
     fn handle_meshtastic_event(&mut self, event: Result<MeshtasticEvent, broadcast::error::RecvError>) {
         match event {
             Ok(meshtastic_event) => match meshtastic_event {
-                MeshtasticEvent::IncomingPacket(packet) => self.handle_meshtastic_packet(*packet),
+                MeshtasticEvent::IncomingRadioPacket(radio_packet) => self.handle_radio_packet(*radio_packet),
+                MeshtasticEvent::IncomingMeshPacket(mesh_packet) => self.handle_mesh_packet(*mesh_packet),
                 MeshtasticEvent::TracerouteStarted => {
                     let _ = self
                         .state_action_tx
@@ -151,51 +144,8 @@ impl TracerouteService {
         }
     }
 
-    fn handle_meshtastic_packet(&mut self, packet: from_radio::PayloadVariant) {
+    fn handle_radio_packet(&mut self, packet: from_radio::PayloadVariant) {
         match packet {
-            from_radio::PayloadVariant::Packet(mesh_packet) => match &mesh_packet.payload_variant {
-                Some(mesh_packet::PayloadVariant::Decoded(data)) => match data.portnum() {
-                    PortNum::TracerouteApp => match RouteDiscovery::decode(&*data.payload) {
-                        Ok(route_discovery) => {
-                            if mesh_packet.transport_mechanism() == TransportMechanism::TransportInternal {
-                                let _ = self.state_action_tx.send(StateAction::TracerouteStart {
-                                    node_key: mesh_packet.to,
-                                    message_id: mesh_packet.id,
-                                    datetime: Timestamp::now(),
-                                });
-
-                                return;
-                            };
-
-                            let route_towards: Vec<TracerouteItem> = route_discovery
-                                .snr_towards
-                                .into_iter()
-                                .map(|snr| TracerouteItem::Snr(snr as f32 / TRACEROUTE_SNR_MULTIPLIER))
-                                .interleave(route_discovery.route.into_iter().map(TracerouteItem::Node))
-                                .collect();
-
-                            let route_back: Vec<TracerouteItem> = route_discovery
-                                .snr_back
-                                .into_iter()
-                                .map(|snr| TracerouteItem::Snr(snr as f32 / TRACEROUTE_SNR_MULTIPLIER))
-                                .interleave(route_discovery.route_back.into_iter().map(TracerouteItem::Node))
-                                .collect();
-
-                            let _ = self.state_action_tx.send(StateAction::TracerouteFinish {
-                                message_id: data.request_id,
-                                datetime: Timestamp::now(),
-                                route_towards,
-                                route_back,
-                            });
-                        }
-                        Err(e) => {
-                            tracing::debug!("can't decode TracerouteApp payload: {:?}", e);
-                        }
-                    },
-                    _ => {}
-                },
-                _ => {}
-            },
             from_radio::PayloadVariant::ClientNotification(notification) => {
                 if let Some(message_id) = notification.reply_id
                     && notification.level() == log_record::Level::Warning
@@ -203,6 +153,47 @@ impl TracerouteService {
                 {
                     let _ = self.state_action_tx.send(StateAction::TracerouteRemove { message_id });
                 }
+            }
+            _ => {}
+        }
+    }
+
+    fn handle_mesh_packet(&mut self, MeshPacket { packet, variant }: MeshPacket) {
+        match variant {
+            crate::meshtastic::types::MeshPacketVariant::Decoded {
+                data,
+                app: DecodedMeshPacketApp::TracerouteApp(route_discovery),
+            } => {
+                if packet.transport_mechanism() == mesh_packet::TransportMechanism::TransportInternal {
+                    let _ = self.state_action_tx.send(StateAction::TracerouteStart {
+                        node_key: packet.to,
+                        message_id: packet.id,
+                        datetime: Timestamp::now(),
+                    });
+
+                    return;
+                };
+
+                let route_towards: Vec<TracerouteItem> = route_discovery
+                    .snr_towards
+                    .into_iter()
+                    .map(|snr| TracerouteItem::Snr(snr as f32 / TRACEROUTE_SNR_MULTIPLIER))
+                    .interleave(route_discovery.route.into_iter().map(TracerouteItem::Node))
+                    .collect();
+
+                let route_back: Vec<TracerouteItem> = route_discovery
+                    .snr_back
+                    .into_iter()
+                    .map(|snr| TracerouteItem::Snr(snr as f32 / TRACEROUTE_SNR_MULTIPLIER))
+                    .interleave(route_discovery.route_back.into_iter().map(TracerouteItem::Node))
+                    .collect();
+
+                let _ = self.state_action_tx.send(StateAction::TracerouteFinish {
+                    message_id: data.request_id,
+                    datetime: Timestamp::now(),
+                    route_towards,
+                    route_back,
+                });
             }
             _ => {}
         }
