@@ -93,6 +93,14 @@ impl Screen for Packets {
                         self.popup_scroll_view_state.scroll_down();
                         return true;
                     }
+                    KeyCode::Home => {
+                        self.popup_scroll_view_state.scroll_to_top();
+                        return true;
+                    }
+                    KeyCode::End => {
+                        self.popup_scroll_view_state.scroll_to_bottom();
+                        return true;
+                    }
                     KeyCode::Char('c') => {
                         emit(UiEvent::CopyToClipboardRequested(record.clone().into()));
                         return true;
@@ -258,9 +266,13 @@ impl Screen for Packets {
             let [popup_header_area, popup_content_area] =
                 Layout::vertical([Constraint::Length(1), Constraint::Fill(1)]).areas(popup_block_area);
 
-            let [popup_header_packet_area, _, popup_header_payload_area] =
-                Layout::horizontal([Constraint::Fill(1), Constraint::Length(2), Constraint::Fill(1)])
-                    .areas(popup_header_area);
+            let [popup_header_packet_area, _, popup_header_payload_area, _] = Layout::horizontal([
+                Constraint::Fill(1),
+                Constraint::Length(2),
+                Constraint::Fill(1),
+                Constraint::Length(2),
+            ])
+            .areas(popup_header_area);
 
             Span::from("PACKET")
                 .magenta()
@@ -288,23 +300,23 @@ impl Screen for Packets {
                     .replace_all(&packet_text, |caps: &regex::Captures| "  ".repeat(caps[0].len() / 4)),
             )
             .wrap(Wrap { trim: false });
-            let packet_paragraph_lines = packet_paragraph.line_count(popup_content_area.width - 1);
+            let packet_paragraph_lines = packet_paragraph.line_count(popup_content_area.width - 2);
 
             let payload_paragraph = Paragraph::new(payload).wrap(Wrap { trim: false });
-            let payload_paragraph_lines = payload_paragraph.line_count(popup_content_area.width - 1);
+            let payload_paragraph_lines = payload_paragraph.line_count(popup_content_area.width - 2);
 
             let content_size = Size::new(
                 popup_content_area.width,
                 payload_paragraph_lines.max(packet_paragraph_lines) as u16,
             );
 
-            let [scrollview_packet_area, _, scrollview_payload_area] =
-                Layout::horizontal([Constraint::Fill(1), Constraint::Length(2), Constraint::Fill(1)]).areas(Rect::new(
-                    0,
-                    0,
-                    content_size.width,
-                    content_size.height,
-                ));
+            let [scrollview_packet_area, _, scrollview_payload_area, _] = Layout::horizontal([
+                Constraint::Fill(1),
+                Constraint::Length(2),
+                Constraint::Fill(1),
+                Constraint::Length(2),
+            ])
+            .areas(Rect::new(0, 0, content_size.width, content_size.height));
 
             let mut scroll_view = ScrollView::new(content_size)
                 .horizontal_scrollbar_visibility(ScrollbarVisibility::Never)
