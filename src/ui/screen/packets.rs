@@ -177,7 +177,8 @@ impl Screen for Packets {
             header_port_area,
             header_payload_area,
             header_time_area,
-        ] = Layout::horizontal(ROW_CONSTRAINTS).areas(header_area);
+        ] = Layout::horizontal(ROW_CONSTRAINTS)
+            .areas(header_area.resize(Size::new(header_area.width - 2, header_area.height)));
 
         Span::from("TRANSPORT")
             .magenta()
@@ -332,6 +333,8 @@ struct MeshPacketLogRecordWidget<'a> {
 
 impl<'a> Widget for MeshPacketLogRecordWidget<'a> {
     fn render(self, area: Rect, buf: &mut Buffer) {
+        let area = area.resize(Size::new(area.width - 2, area.height));
+
         let block = Block::new().add_modifier(if self.is_selected {
             Modifier::REVERSED
         } else {
