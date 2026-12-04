@@ -182,13 +182,15 @@ impl NodesService {
                         let _ = self.state_action_tx.send(StateAction::NodeInit(node));
 
                         if let Some(device_metrics) = node_info.device_metrics {
-                            let _ = self
-                                .state_action_tx
-                                .send(StateAction::NodeLastTelemetrySet(NodeTelemetry {
-                                    node_key,
-                                    datetime: last_heard,
-                                    variant: meshtastic::protobufs::telemetry::Variant::DeviceMetrics(device_metrics),
-                                }));
+                            let _ =
+                                self.state_action_tx
+                                    .send(StateAction::NodeLastTelemetrySet(Box::new(NodeTelemetry {
+                                        node_key,
+                                        datetime: last_heard,
+                                        variant: meshtastic::protobufs::telemetry::Variant::DeviceMetrics(
+                                            device_metrics,
+                                        ),
+                                    })));
                         }
                     }
                     Err(e) => {
@@ -249,7 +251,7 @@ impl NodesService {
 
                     let _ = self
                         .state_action_tx
-                        .send(StateAction::NodeLastTelemetrySet(node_telemetry));
+                        .send(StateAction::NodeLastTelemetrySet(Box::new(node_telemetry)));
                 }
                 DecodedMeshPacketApp::PositionApp(position) => {
                     let node_position = NodePosition {

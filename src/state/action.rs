@@ -7,8 +7,8 @@ use uuid::Uuid;
 
 use crate::types::{
     AppConfig, AppGeneralConfig, AppUiConfig, Channel, Chat, ChatPosition, Device, FormData, FormId, FormItemKey,
-    FormValue, LogRecord, Message, Node, NodePosition, NodeTelemetry, NodeTelemetryTyped, NodeUser, NodesSortBy, Toast,
-    Traceroute, TracerouteItem,
+    FormValue, LogRecord, MeshPacketLogRecord, Message, Node, NodePosition, NodeTelemetry, NodeTelemetryTyped,
+    NodeUser, NodesSortBy, Toast, Traceroute, TracerouteItem,
 };
 
 #[derive(Debug, Clone, EnumProperty)]
@@ -63,6 +63,8 @@ pub enum StateAction {
     },
     #[strum(props(rebroadcast = false))]
     LogRecordAdd(LogRecord),
+    #[strum(props(rebroadcast = false))]
+    MeshPacketLogRecordAdd(Box<MeshPacketLogRecord>),
     DirectChatStart {
         node_key: u32,
     },
@@ -118,7 +120,7 @@ pub enum StateAction {
         node_key: u32,
     },
     NodeOwnerSet(NodeUser),
-    NodeLastTelemetrySet(NodeTelemetry),
+    NodeLastTelemetrySet(Box<NodeTelemetry>),
     NodeLastPositionSet(NodePosition),
     NodesSortBySet(NodesSortBy),
     NodesFilterSet {

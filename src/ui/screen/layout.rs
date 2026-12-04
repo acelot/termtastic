@@ -1,7 +1,7 @@
 use crate::ui::{
     logo::APP_LOGO_TEXT,
     prelude::*,
-    screen::{Chat, Connection, Dashboard, Logs, Nodes, Settings},
+    screen::{Chat, Connection, Dashboard, Logs, Nodes, Packets, Settings},
 };
 use ratatui::layout::Layout as RatatuiLayout;
 use std::ops::Sub;
@@ -13,9 +13,10 @@ pub const MIN_TERMINAL_SIZE: (u16, u16) = (70, 21);
 pub struct Layout<'a> {
     chat_screen: Chat<'a>,
     nodes_screen: Nodes<'a>,
+    dashboard_screen: Dashboard,
     settings_screen: Settings<'a>,
     connection_screen: Connection<'a>,
-    dashboard_screen: Dashboard,
+    packets_screen: Packets,
     logs_screen: Logs,
     logo: Text<'static>,
     nodeinfo_widget_state: NodeInfoWidgetState,
@@ -31,6 +32,7 @@ impl<'a> Layout<'a> {
             settings_screen: Settings::new(),
             connection_screen: Connection::new(),
             dashboard_screen: Dashboard::new(),
+            packets_screen: Packets::new(),
             logs_screen: Logs::new(),
             logo: APP_LOGO_TEXT.clone(),
             nodeinfo_widget_state: NodeInfoWidgetState::default(),
@@ -51,9 +53,10 @@ impl<'a> Screen for Layout<'a> {
         let hotkeys = match state.active_tab {
             Tab::Chat => self.chat_screen.get_hotkeys(state),
             Tab::Nodes => self.nodes_screen.get_hotkeys(state),
+            Tab::Dashboard => self.dashboard_screen.get_hotkeys(state),
             Tab::Settings => self.settings_screen.get_hotkeys(state),
             Tab::Connection => self.connection_screen.get_hotkeys(state),
-            Tab::Dashboard => self.dashboard_screen.get_hotkeys(state),
+            Tab::Packets => self.packets_screen.get_hotkeys(state),
             Tab::Logs => self.logs_screen.get_hotkeys(state),
         };
 
@@ -105,9 +108,10 @@ impl<'a> Screen for Layout<'a> {
         let is_handled = match state.active_tab {
             Tab::Chat => self.chat_screen.handle_event(state, event, emit),
             Tab::Nodes => self.nodes_screen.handle_event(state, event, emit),
+            Tab::Dashboard => self.dashboard_screen.handle_event(state, event, emit),
             Tab::Settings => self.settings_screen.handle_event(state, event, emit),
             Tab::Connection => self.connection_screen.handle_event(state, event, emit),
-            Tab::Dashboard => self.dashboard_screen.handle_event(state, event, emit),
+            Tab::Packets => self.packets_screen.handle_event(state, event, emit),
             Tab::Logs => self.logs_screen.handle_event(state, event, emit),
         };
 
@@ -220,9 +224,10 @@ impl<'a> Screen for Layout<'a> {
         match state.active_tab {
             Tab::Chat => self.chat_screen.render(state, frame, content_area, emit),
             Tab::Nodes => self.nodes_screen.render(state, frame, content_area, emit),
+            Tab::Dashboard => self.dashboard_screen.render(state, frame, content_area, emit),
             Tab::Settings => self.settings_screen.render(state, frame, content_area, emit),
             Tab::Connection => self.connection_screen.render(state, frame, content_area, emit),
-            Tab::Dashboard => self.dashboard_screen.render(state, frame, content_area, emit),
+            Tab::Packets => self.packets_screen.render(state, frame, content_area, emit),
             Tab::Logs => self.logs_screen.render(state, frame, content_area, emit),
         }
 

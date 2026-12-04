@@ -19,7 +19,7 @@ use crate::service::{
     DEVICE_METRICS_TIME_LIMIT_HOURS, update_nodeinfo_telemetry, update_nodes_view, update_settings_menu,
     update_terminal_title,
 };
-use crate::state::ChatState;
+use crate::state::{ChatState, MAX_MESH_PACKETS_LOG_RECORDS};
 use crate::types::{
     Chat, ChatPosition, DbLoadState, DeliveryState, Message, Node, NodeTelemetry, NodeTelemetryTyped,
     SettingsFormItems, Traceroute, TracerouteIndicatorState, TracerouteItem, TracerouteState,
@@ -168,36 +168,7 @@ impl Store {
             }
             StateAction::ConnectionStop => {
                 self.state_tx.send_modify(|state| {
-                    state.active_chat = Default::default();
-                    state.active_device = Default::default();
-                    state.active_traceroutes = Default::default();
-                    state.channels = State::default_channels();
-                    state.chats = Default::default();
-                    state.connection_attempt = Default::default();
-                    state.connection_state = Default::default();
-                    state.db_load_state = Default::default();
-                    state.device_metadata = Default::default();
-                    state.device_fw_version = Default::default();
-                    state.device_config = Default::default();
-                    state.device_module_config = Default::default();
-                    state.messages = Default::default();
-                    state.my_node_key = Default::default();
-                    state.my_node_device_metrics = Default::default();
-                    state.nodeinfo_key = Default::default();
-                    state.nodeinfo_telemetry = Default::default();
-                    state.nodes_loader_current = Default::default();
-                    state.nodes_loader_total = Default::default();
-                    state.nodes_view = Default::default();
-                    state.nodes = Default::default();
-                    state.online_nodes = Default::default();
-                    state.packets_id_map = Default::default();
-                    state.reconnection_backoff = Default::default();
-                    state.settings_menu = Default::default();
-                    state.settings_form_data = Default::default();
-                    state.settings_form_is_changed = Default::default();
-                    state.settings_form_original_data = Default::default();
-                    state.settings_form_state = Default::default();
-                    state.traceroutes = Default::default();
+                    state.reset_connection();
 
                     update_nodes_view(state);
                     update_settings_menu(state);
@@ -390,6 +361,18 @@ impl Store {
 
                     r.id = state.logs.back().map_or(0, |last| last.id + 1);
                     state.logs.push_back(r);
+                });
+
+                true
+            }
+            StateAction::MeshPacketLogRecordAdd(mut r) => {
+                self.state_tx.send_modify(|state| {
+                    if state.mesh_packets_log.len() >= MAX_MESH_PACKETS_LOG_RECORDS {
+                        state.mesh_packets_log.pop_front();
+                    }
+
+                    r.id = state.mesh_packets_log.back().map_or(0, |last| last.id + 1);
+                    state.mesh_packets_log.push_back(*r);
                 });
 
                 true
@@ -674,7 +657,7 @@ impl Store {
                         }
                     }
 
-                    set_last_telemetry(node_telemetry, state);
+                    set_last_telemetry(*node_telemetry, state);
                     update_nodeinfo_telemetry(state);
                     update_nodes_view(state);
                 });

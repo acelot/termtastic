@@ -6,8 +6,9 @@ use meshtastic::{
     Message as _,
     protobufs::{self, config, from_radio, mesh_packet, module_config},
 };
+use serde::Serialize;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub struct MeshPacket {
     pub packet: protobufs::MeshPacket,
     pub variant: MeshPacketVariant,
@@ -41,7 +42,7 @@ impl From<protobufs::MeshPacket> for MeshPacket {
 }
 
 #[allow(dead_code, clippy::large_enum_variant)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub enum MeshPacketVariant {
     Decoded {
         data: protobufs::Data,
@@ -57,7 +58,7 @@ pub enum MeshPacketVariant {
 }
 
 #[allow(dead_code)]
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize)]
 pub enum DecodedMeshPacketApp {
     AdminApp(protobufs::AdminMessage),
     AlertApp(String),

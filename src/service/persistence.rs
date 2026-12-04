@@ -197,7 +197,7 @@ impl PersistenceService {
                     return;
                 };
 
-                let telemetry_entity = match node_telemetry.try_into() {
+                let telemetry_entity = match (*node_telemetry).try_into() {
                     Ok(e) => e,
                     Err(e) => {
                         tracing::error!("can't convert NodeTelemetry into DB entity: {}", e);

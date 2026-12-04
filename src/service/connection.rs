@@ -7,7 +7,7 @@ use tokio::sync::{broadcast, mpsc, watch};
 use tokio_graceful_shutdown::SubsystemHandle;
 
 use crate::state::State;
-use crate::types::{Channel, ConnectionState, Device, Toast, UiEvent};
+use crate::types::{Channel, ConnectionState, Device, MeshPacketLogRecord, Toast, UiEvent};
 use crate::{
     meshtastic::types::{CommandToMeshtastic, MeshtasticEvent},
     state::StateAction,
@@ -220,8 +220,13 @@ impl ConnectionService {
                     }
                 }
                 MeshtasticEvent::IncomingMeshPacket(mesh_packet) => {
-                    let _ = self.state_action_tx.send(StateAction::RxIndicatorTrigger);
                     tracing::debug!("{:?}", mesh_packet);
+
+                    let _ = self.state_action_tx.send(StateAction::RxIndicatorTrigger);
+
+                    let _ = self.state_action_tx.send(StateAction::MeshPacketLogRecordAdd(Box::new(
+                        MeshPacketLogRecord::new(*mesh_packet),
+                    )));
                 }
                 MeshtasticEvent::RebootFailed => {
                     let _ = self

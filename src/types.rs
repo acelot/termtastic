@@ -1,3 +1,4 @@
+use crate::meshtastic::types::MeshPacket;
 use crate::service::{FORMS, ONLINE_NODE_THRESHOLD_SECS};
 use crate::state::State;
 use anyhow::anyhow;
@@ -276,6 +277,25 @@ impl From<LogRecord> for String {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct MeshPacketLogRecord {
+    pub id: u64,
+    pub mesh_packet: MeshPacket,
+}
+
+impl MeshPacketLogRecord {
+    pub fn new(mesh_packet: MeshPacket) -> Self {
+        Self { id: 0, mesh_packet }
+    }
+}
+
+impl From<MeshPacketLogRecord> for String {
+    fn from(value: MeshPacketLogRecord) -> Self {
+        serde_json::to_string_pretty(&value.mesh_packet)
+            .unwrap_or_else(|e| format!("Serialize to JSON failed: {:?}", e))
+    }
+}
+
 #[derive(
     Debug, Default, Clone, Copy, PartialEq, Display, FromRepr, EnumIter, EnumCount, Serialize, Deserialize, Hash,
 )]
@@ -287,6 +307,7 @@ pub enum Tab {
     Dashboard,
     Settings,
     Connection,
+    Packets,
     Logs,
 }
 

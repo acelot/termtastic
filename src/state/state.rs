@@ -10,6 +10,7 @@ use std::{
 use uuid::Uuid;
 
 pub const MAX_LOG_RECORDS: usize = 1000;
+pub const MAX_MESH_PACKETS_LOG_RECORDS: usize = 500;
 
 #[derive(Debug, Clone)]
 pub struct State {
@@ -43,6 +44,7 @@ pub struct State {
     pub devices: BTreeSet<Device>,
     pub disable_update_check: bool,
     pub logs: VecDeque<LogRecord>,
+    pub mesh_packets_log: VecDeque<MeshPacketLogRecord>,
     pub messages: HashMap<Uuid, Message>,
     pub messages_is_loading: bool,
     pub my_node_key: Option<u32>,
@@ -115,6 +117,7 @@ impl Default for State {
             devices: BTreeSet::default(),
             disable_update_check: false,
             logs: VecDeque::with_capacity(MAX_LOG_RECORDS),
+            mesh_packets_log: VecDeque::with_capacity(MAX_MESH_PACKETS_LOG_RECORDS),
             messages: HashMap::with_capacity(1000),
             messages_is_loading: false,
             my_node_key: None,
@@ -157,6 +160,50 @@ impl Default for State {
 }
 
 impl State {
+    // Resets everything tied to the current device connection; app-level state
+    // (settings, active tab, logs, toasts, etc.) is intentionally preserved.
+    pub fn reset_connection(&mut self) {
+        let default_state = State::default();
+
+        self.active_chat = default_state.active_chat;
+        self.active_device = default_state.active_device;
+        self.active_traceroutes = default_state.active_traceroutes;
+        self.channels = default_state.channels;
+        self.chats = default_state.chats;
+        self.connection_attempt = default_state.connection_attempt;
+        self.connection_state = default_state.connection_state;
+        self.db_load_state = default_state.db_load_state;
+        self.device_metadata = default_state.device_metadata;
+        self.device_fw_version = default_state.device_fw_version;
+        self.device_canned_messages = default_state.device_canned_messages;
+        self.device_config = default_state.device_config;
+        self.device_module_config = default_state.device_module_config;
+        self.mesh_packets_log = default_state.mesh_packets_log;
+        self.messages = default_state.messages;
+        self.messages_is_loading = default_state.messages_is_loading;
+        self.my_node_key = default_state.my_node_key;
+        self.my_node_device_metrics = default_state.my_node_device_metrics;
+        self.nodeinfo_key = default_state.nodeinfo_key;
+        self.nodeinfo_telemetry = default_state.nodeinfo_telemetry;
+        self.nodeinfo_position = default_state.nodeinfo_position;
+        self.nodes_loader_current = default_state.nodes_loader_current;
+        self.nodes_loader_total = default_state.nodes_loader_total;
+        self.nodes_last_telemetry = default_state.nodes_last_telemetry;
+        self.nodes_last_position = default_state.nodes_last_position;
+        self.nodes_traceroutes = default_state.nodes_traceroutes;
+        self.nodes_view = default_state.nodes_view;
+        self.nodes = default_state.nodes;
+        self.online_nodes = default_state.online_nodes;
+        self.packets_id_map = default_state.packets_id_map;
+        self.reconnection_backoff = default_state.reconnection_backoff;
+        self.settings_menu = default_state.settings_menu;
+        self.settings_form_data = default_state.settings_form_data;
+        self.settings_form_is_changed = default_state.settings_form_is_changed;
+        self.settings_form_original_data = default_state.settings_form_original_data;
+        self.settings_form_state = default_state.settings_form_state;
+        self.traceroutes = default_state.traceroutes;
+    }
+
     pub fn is_my_node(&self, node_key: u32) -> bool {
         self.my_node_key == Some(node_key)
     }
