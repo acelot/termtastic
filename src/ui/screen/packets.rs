@@ -7,13 +7,18 @@ use tui_scrollview::{ScrollView, ScrollViewState, ScrollbarVisibility};
 
 use crate::{meshtastic::types::MeshPacketVariant, ui::prelude::*};
 
-const ROW_CONSTRAINTS: [Constraint; 6] = [
-    Constraint::Length(11),
-    Constraint::Length(8),
-    Constraint::Length(11),
-    Constraint::Length(20),
-    Constraint::Fill(3),
-    Constraint::Length(14),
+const ROW_CONSTRAINTS: [Constraint; 11] = [
+    Constraint::Length(5), // transport
+    Constraint::Length(2),
+    Constraint::Length(6), // from
+    Constraint::Length(2),
+    Constraint::Length(9), // to
+    Constraint::Length(2),
+    Constraint::Length(12), // portnum
+    Constraint::Length(2),
+    Constraint::Fill(3), // content
+    Constraint::Length(2),
+    Constraint::Length(8), // time
 ];
 
 static FOUR_SPACE_INDENT_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^( {4})+").unwrap());
@@ -180,15 +185,20 @@ impl Screen for Packets {
 
         let [
             header_transport_area,
+            _,
             header_from_area,
+            _,
             header_to_area,
+            _,
             header_port_area,
+            _,
             header_payload_area,
+            _,
             header_time_area,
         ] = Layout::horizontal(ROW_CONSTRAINTS)
             .areas(header_area.resize(Size::new(header_area.width - 2, header_area.height)));
 
-        Span::from("TRANSPORT")
+        Span::from("TRANS")
             .magenta()
             .render(header_transport_area, frame.buffer_mut());
 
@@ -356,19 +366,30 @@ impl<'a> Widget for MeshPacketLogRecordWidget<'a> {
         let block_area = block.inner(area);
         block.render(area, buf);
 
-        let [transport_area, from_area, to_area, port_area, payload_area, time_area] =
-            Layout::horizontal(ROW_CONSTRAINTS).areas(block_area);
+        let [
+            transport_area,
+            _,
+            from_area,
+            _,
+            to_area,
+            _,
+            port_area,
+            _,
+            payload_area,
+            _,
+            time_area,
+        ] = Layout::horizontal(ROW_CONSTRAINTS).areas(block_area);
 
         let (transport, transport_style) = match self.record.mesh_packet.packet.transport_mechanism() {
             TransportMechanism::TransportApi => ("API", None),
-            TransportMechanism::TransportInternal => ("Internal", Some(Style::new().dim())),
-            TransportMechanism::TransportLora => ("LoRa", None),
-            TransportMechanism::TransportLoraAlt1 => ("LoRa Alt1", None),
-            TransportMechanism::TransportLoraAlt2 => ("LoRa Alt2", None),
-            TransportMechanism::TransportLoraAlt3 => ("LoRa Alt3", None),
+            TransportMechanism::TransportInternal => ("INT", Some(Style::new().dim())),
+            TransportMechanism::TransportLora => ("LORA", None),
+            TransportMechanism::TransportLoraAlt1 => ("LORA1", None),
+            TransportMechanism::TransportLoraAlt2 => ("LORA2", None),
+            TransportMechanism::TransportLoraAlt3 => ("LORA3", None),
             TransportMechanism::TransportMqtt => ("MQTT", Some(Style::new().cyan())),
-            TransportMechanism::TransportUnicastUdp => ("Unicast", None),
-            TransportMechanism::TransportMulticastUdp => ("Multicast", None),
+            TransportMechanism::TransportUnicastUdp => ("UCAST", None),
+            TransportMechanism::TransportMulticastUdp => ("MCAST", None),
         };
 
         let mut transport_span = Span::from(transport);
@@ -393,7 +414,9 @@ impl<'a> Widget for MeshPacketLogRecordWidget<'a> {
 
         match &self.record.mesh_packet.variant {
             MeshPacketVariant::Decoded { data, app } => {
-                Span::from(data.portnum().as_str_name()).blue().render(port_area, buf);
+                Span::from(data.portnum().as_str_name().replace("_APP", ""))
+                    .blue()
+                    .render(port_area, buf);
                 Span::from(format!("{:?}", app)).render(payload_area, buf);
             }
             MeshPacketVariant::Undecoded { error } => {
@@ -414,7 +437,7 @@ impl<'a> Widget for MeshPacketLogRecordWidget<'a> {
 
         let timestamp = timestamp_to_datetime(self.record.mesh_packet.packet.rx_time).unwrap_or_else(Timestamp::now);
 
-        Line::from(humanize_datetime(to_local(timestamp)))
+        Line::from(to_local(timestamp).strftime("%H:%M:%S").to_string())
             .dim()
             .right_aligned()
             .render(time_area, buf);
