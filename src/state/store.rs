@@ -107,6 +107,7 @@ impl Store {
 
                     update_nodes_view(state);
                     update_terminal_title(state);
+                    update_settings_menu(state);
                 });
 
                 true
