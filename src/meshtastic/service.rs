@@ -554,6 +554,20 @@ impl MeshtasticService {
                     }
                 };
             }
+            CommandToMeshtastic::SetPosition { position, my_node_num } => {
+                let admin_payload = match position {
+                    Some(position) => admin_message::PayloadVariant::SetFixedPosition(position),
+                    None => admin_message::PayloadVariant::RemoveFixedPosition(true),
+                };
+                match self.send_admin_message(my_node_num, admin_payload).await {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::FixedPositionSet);
+                    }
+                    Err(_) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::FixedPositionFailed);
+                    }
+                };
+            }
         };
     }
 
