@@ -9,8 +9,10 @@ use emojis::Emoji;
 use hostaddr::HostAddr;
 use itertools::Itertools;
 use jiff::{SignedDuration, Timestamp};
+use meshtastic::protobufs;
 use meshtastic::protobufs::{Position, channel, config, mesh_packet::TransportMechanism, module_config, routing};
 use serde::{Deserialize, Serialize};
+use std::fmt::Display;
 use std::hash::Hash;
 use std::ops::{Deref, DerefMut};
 use std::sync::LazyLock;
@@ -1189,18 +1191,16 @@ pub struct NodePosition {
 }
 
 impl NodePosition {
-    const POSITION_DENOMINATOR: f32 = 10_000_000 as f32;
-
-    pub fn coordinates(&self) -> (f32, f32) {
+    pub fn coordinates(&self) -> (FixedPrecisionCoordinate, FixedPrecisionCoordinate) {
         (
-            self.position.latitude_i() as f32 / Self::POSITION_DENOMINATOR,
-            self.position.longitude_i() as f32 / Self::POSITION_DENOMINATOR,
+            FixedPrecisionCoordinate::from_raw_value(self.position.latitude_i()),
+            FixedPrecisionCoordinate::from_raw_value(self.position.longitude_i()),
         )
     }
 
     pub fn coordinates_as_str(&self) -> String {
         let (lat, lon) = self.coordinates();
-        format!("{:.5}, {:.5}", lat, lon)
+        format!("{}, {}", lat, lon)
     }
 }
 
@@ -1715,6 +1715,117 @@ pub struct DeviceModuleConfig {
     pub traffic_management: Option<module_config::TrafficManagementConfig>,
     pub tak: Option<module_config::TakConfig>,
     pub mesh_beacon: Option<module_config::MeshBeaconConfig>,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct FixedPrecisionCoordinate(i32);
+
+impl FixedPrecisionCoordinate {
+    const POSITION_DENOMINATOR: f64 = 10_000_000_f64;
+
+    pub fn from_raw_value(value: i32) -> Self {
+        Self(value)
+    }
+}
+
+impl From<FixedPrecisionCoordinate> for f64 {
+    fn from(value: FixedPrecisionCoordinate) -> Self {
+        (value.0 as f64) / FixedPrecisionCoordinate::POSITION_DENOMINATOR
+    }
+}
+
+impl From<f64> for FixedPrecisionCoordinate {
+    fn from(value: f64) -> Self {
+        FixedPrecisionCoordinate((value * FixedPrecisionCoordinate::POSITION_DENOMINATOR).round() as i32)
+    }
+}
+
+impl Display for FixedPrecisionCoordinate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{:.7}", f64::from(*self))
+    }
+}
+
+impl Serialize for FixedPrecisionCoordinate {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.serialize_str(&format!("{:.7}", f64::from(*self)))
+    }
+}
+
+struct FixedPrecisionCoordinateVisitor {}
+
+impl<'de> serde::de::Visitor<'de> for FixedPrecisionCoordinateVisitor {
+    type Value = FixedPrecisionCoordinate;
+
+    fn expecting(&self, fmt: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(fmt, "coordinate with precision 1.0e-7")
+    }
+
+    fn visit_str<E>(self, v: &str) -> Result<Self::Value, E>
+    where
+        E: serde::de::Error,
+    {
+        let val = v
+            .parse::<f64>()
+            .map_err(|_| E::invalid_value(serde::de::Unexpected::Str(v), &self))?;
+        Ok(val.into())
+    }
+}
+
+impl<'de> Deserialize<'de> for FixedPrecisionCoordinate {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        serde::Deserializer::deserialize_str(deserializer, FixedPrecisionCoordinateVisitor {})
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct PositionConfigWithPosition {
+    pub latitude: FixedPrecisionCoordinate,
+    pub longitude: FixedPrecisionCoordinate,
+    pub altitude: i32,
+    #[serde(flatten)]
+    pub config: config::PositionConfig,
+}
+
+impl PositionConfigWithPosition {
+    pub fn fixed_position(&self) -> Option<Position> {
+        if !self.config.fixed_position {
+            return None;
+        }
+        Some(Position {
+            latitude_i: Some(self.latitude.0),
+            longitude_i: Some(self.longitude.0),
+            altitude: Some(self.altitude),
+            time: jiff::Timestamp::now().as_second() as u32,
+            location_source: protobufs::position::LocSource::LocManual as i32,
+            altitude_source: protobufs::position::AltSource::AltManual as i32,
+            ..Default::default()
+        })
+    }
+}
+
+impl From<(&protobufs::config::PositionConfig, &protobufs::Position)> for PositionConfigWithPosition {
+    fn from((config, position): (&protobufs::config::PositionConfig, &protobufs::Position)) -> Self {
+        let (latitude, longitude, altitude) = {
+            (
+                FixedPrecisionCoordinate::from_raw_value(position.latitude_i()),
+                FixedPrecisionCoordinate::from_raw_value(position.longitude_i()),
+                position.altitude(),
+            )
+        };
+        PositionConfigWithPosition {
+            latitude,
+            longitude,
+            altitude,
+            config: *config,
+        }
+    }
 }
 
 pub fn timestamp_to_datetime(timestamp: Option<u32>) -> Option<Timestamp> {
