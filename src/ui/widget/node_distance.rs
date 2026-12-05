@@ -153,23 +153,29 @@ impl<'a> From<&'a State> for NodeDistanceWidgetData<'a> {
     }
 }
 
-fn distance_in_meters((lat1, lon1): (f32, f32), (lat2, lon2): (f32, f32)) -> f32 {
-    // Mean Earth radius in meters.
-    const EARTH_RADIUS_M: f64 = 6_371_000.0;
+fn distance_in_meters<T>((lat1, lon1): (T, T), (lat2, lon2): (T, T)) -> f32
+where
+    T: Into<f64>,
+{
+    fn inner((lat1, lon1): (f64, f64), (lat2, lon2): (f64, f64)) -> f32 {
+        // Mean Earth radius in meters.
+        const EARTH_RADIUS_M: f64 = 6_371_000.0;
 
-    let lat1 = f64::from(lat1).to_radians();
-    let lon1 = f64::from(lon1).to_radians();
-    let lat2 = f64::from(lat2).to_radians();
-    let lon2 = f64::from(lon2).to_radians();
+        let lat1 = lat1.to_radians();
+        let lon1 = lon1.to_radians();
+        let lat2 = lat2.to_radians();
+        let lon2 = lon2.to_radians();
 
-    // Haversine formula.
-    let delta_lat = lat2 - lat1;
-    let delta_lon = lon2 - lon1;
+        // Haversine formula.
+        let delta_lat = lat2 - lat1;
+        let delta_lon = lon2 - lon1;
 
-    let a = (delta_lat / 2.0).sin().powi(2) + lat1.cos() * lat2.cos() * (delta_lon / 2.0).sin().powi(2);
+        let a = (delta_lat / 2.0).sin().powi(2) + lat1.cos() * lat2.cos() * (delta_lon / 2.0).sin().powi(2);
 
-    // `atan2` keeps the result well conditioned for antipodal points.
-    let c = 2.0 * a.sqrt().atan2((1.0 - a).sqrt());
+        // `atan2` keeps the result well conditioned for antipodal points.
+        let c = 2.0 * a.sqrt().atan2((1.0 - a).sqrt());
 
-    (EARTH_RADIUS_M * c) as f32
+        (EARTH_RADIUS_M * c) as f32
+    }
+    inner((lat1.into(), lon1.into()), (lat2.into(), lon2.into()))
 }

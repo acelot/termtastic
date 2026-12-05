@@ -445,11 +445,17 @@ impl<'a> Deserializer<'a> for FormValueDeserializer<'a> {
         Err(FormDataDeserializerError::UnsupportedType("char"))
     }
 
-    fn deserialize_str<V>(self, _visitor: V) -> Result<V::Value, Self::Error>
+    fn deserialize_str<V>(self, visitor: V) -> Result<V::Value, Self::Error>
     where
         V: Visitor<'a>,
     {
-        Err(FormDataDeserializerError::UnsupportedType("str"))
+        match self.value {
+            FormValue::String(v) => visitor.visit_str(v),
+            other => Err(FormDataDeserializerError::InvalidType {
+                expected: "str".to_owned(),
+                actual: format!("{:?}", other),
+            }),
+        }
     }
 
     fn deserialize_string<V>(self, visitor: V) -> Result<V::Value, Self::Error>
@@ -459,7 +465,7 @@ impl<'a> Deserializer<'a> for FormValueDeserializer<'a> {
         match self.value {
             FormValue::String(v) => visitor.visit_string(v.to_owned()),
             other => Err(FormDataDeserializerError::InvalidType {
-                expected: "f32".to_owned(),
+                expected: "String".to_owned(),
                 actual: format!("{:?}", other),
             }),
         }

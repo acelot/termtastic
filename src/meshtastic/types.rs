@@ -201,6 +201,8 @@ pub enum MeshtasticEvent {
     TracerouteFailed(String),
     RebootFailed,
     ShutdownFailed,
+    FixedPositionSet,
+    FixedPositionFailed,
 }
 
 #[derive(Debug, Clone)]
@@ -273,6 +275,10 @@ pub enum CommandToMeshtastic {
     },
     RunTraceroute {
         node_num: u32,
+        my_node_num: u32,
+    },
+    SetPosition {
+        position: Option<meshtastic::protobufs::Position>,
         my_node_num: u32,
     },
 }

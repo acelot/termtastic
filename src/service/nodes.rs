@@ -180,6 +180,15 @@ impl NodesService {
                         let last_heard = node.last_heard.unwrap_or_else(Timestamp::now);
 
                         let _ = self.state_action_tx.send(StateAction::NodeInit(node));
+                        if let Some(position) = node_info.position {
+                            let _ = self
+                                .state_action_tx
+                                .send(StateAction::NodeLastPositionSet(NodePosition {
+                                    node_key,
+                                    datetime: last_heard,
+                                    position,
+                                }));
+                        }
 
                         if let Some(device_metrics) = node_info.device_metrics {
                             let _ =

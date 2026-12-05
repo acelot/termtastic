@@ -8,7 +8,7 @@ use tokio_graceful_shutdown::SubsystemHandle;
 use crate::serde::{from_formdata, to_formdata};
 use crate::types::{
     AppGeneralConfig, AppUiConfig, Channel, ConnectionState, FormData, FormDataContext, FormId, FormValue, NodeUser,
-    SettingsFormState, SettingsItem, Toast, UiEvent,
+    PositionConfigWithPosition, SettingsFormState, SettingsItem, Toast, UiEvent,
 };
 use crate::{
     meshtastic::types::{CommandToMeshtastic, DecodedMeshPacketApp, MeshPacket, MeshtasticEvent},
@@ -229,40 +229,40 @@ impl SettingsService {
                 app: DecodedMeshPacketApp::AdminApp(admin_message),
                 ..
             } => match admin_message.payload_variant {
-            Some(admin_message::PayloadVariant::SetConfig(protobufs::Config {
-                payload_variant: Some(variant),
-            })) => {
-                let _ = self.state_action_tx.send(StateAction::DeviceConfigSet(variant));
-            }
-            Some(admin_message::PayloadVariant::SetModuleConfig(protobufs::ModuleConfig {
-                payload_variant: Some(variant),
-            })) => {
-                let _ = self.state_action_tx.send(StateAction::DeviceModuleConfigSet(variant));
-            }
-            Some(admin_message::PayloadVariant::SetChannel(channel)) => {
-                let _ = self.state_action_tx.send(StateAction::ChannelSet {
-                    key: channel.index as u32,
-                    channel: (&channel).into(),
-                });
-            }
-            Some(admin_message::PayloadVariant::RebootSeconds(secs)) => {
-                let _ = self.state_action_tx.send(StateAction::Toast(Toast::warning(format!(
-                    "device will be rebooted in {} secs...",
-                    secs
-                ))));
-            }
-            Some(admin_message::PayloadVariant::ShutdownSeconds(secs)) => {
-                let _ = self.state_action_tx.send(StateAction::Toast(Toast::warning(format!(
-                    "device will shutdown in {} secs...",
-                    secs
-                ))));
-            }
-            Some(admin_message::PayloadVariant::GetCannedMessageModuleMessagesResponse(messages)) => {
-                let _ = self
-                    .state_action_tx
-                    .send(StateAction::DeviceCannedMessagesSet { messages });
-            }
-            _ => {}
+                Some(admin_message::PayloadVariant::SetConfig(protobufs::Config {
+                    payload_variant: Some(variant),
+                })) => {
+                    let _ = self.state_action_tx.send(StateAction::DeviceConfigSet(variant));
+                }
+                Some(admin_message::PayloadVariant::SetModuleConfig(protobufs::ModuleConfig {
+                    payload_variant: Some(variant),
+                })) => {
+                    let _ = self.state_action_tx.send(StateAction::DeviceModuleConfigSet(variant));
+                }
+                Some(admin_message::PayloadVariant::SetChannel(channel)) => {
+                    let _ = self.state_action_tx.send(StateAction::ChannelSet {
+                        key: channel.index as u32,
+                        channel: (&channel).into(),
+                    });
+                }
+                Some(admin_message::PayloadVariant::RebootSeconds(secs)) => {
+                    let _ = self.state_action_tx.send(StateAction::Toast(Toast::warning(format!(
+                        "device will be rebooted in {} secs...",
+                        secs
+                    ))));
+                }
+                Some(admin_message::PayloadVariant::ShutdownSeconds(secs)) => {
+                    let _ = self.state_action_tx.send(StateAction::Toast(Toast::warning(format!(
+                        "device will shutdown in {} secs...",
+                        secs
+                    ))));
+                }
+                Some(admin_message::PayloadVariant::GetCannedMessageModuleMessagesResponse(messages)) => {
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::DeviceCannedMessagesSet { messages });
+                }
+                _ => {}
             },
             _ => {}
         }
@@ -326,13 +326,21 @@ impl SettingsService {
                     .and_then(|n| n.user.as_ref())
                     .ok_or(anyhow::anyhow!("User config not loaded"))?,
             )?,
-            FormId::DevicePosition => to_formdata(
-                state
-                    .device_config
-                    .position
-                    .as_ref()
-                    .ok_or(anyhow::anyhow!("Position config not loaded"))?,
-            )?,
+            FormId::DevicePosition => to_formdata(&{
+                let node_key = state.my_node_key.ok_or(anyhow::anyhow!("Own node key is not loaded"))?;
+                let position = match state.nodes_last_position.get(&node_key) {
+                    Some(pos) => &pos.position,
+                    None => &protobufs::Position::default(),
+                };
+                PositionConfigWithPosition::from((
+                    state
+                        .device_config
+                        .position
+                        .as_ref()
+                        .ok_or(anyhow::anyhow!("Position config not loaded"))?,
+                    position,
+                ))
+            })?,
             FormId::DevicePower => to_formdata(
                 state
                     .device_config
@@ -539,12 +547,15 @@ impl SettingsService {
                 });
             }
             FormId::DevicePosition => {
+                let config = from_formdata::<PositionConfigWithPosition>(form_data)?;
+                let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SetPosition {
+                    position: config.fixed_position(),
+                    my_node_num: state.my_node_key.expect("should be Some"),
+                });
                 let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::SaveConfig {
                     form_id,
                     my_node_num: state.my_node_key.expect("should be Some"),
-                    config: protobufs::config::PayloadVariant::Position(from_formdata::<
-                        protobufs::config::PositionConfig,
-                    >(form_data)?),
+                    config: protobufs::config::PayloadVariant::Position(config.config),
                 });
             }
             FormId::DevicePower => {
