@@ -6,9 +6,9 @@ use strum::EnumProperty;
 use uuid::Uuid;
 
 use crate::types::{
-    AppConfig, AppGeneralConfig, AppUiConfig, Channel, Chat, ChatPosition, Device, FormData, FormId, FormItemKey,
-    FormValue, LogRecord, MeshPacketLogRecord, Message, Node, NodePosition, NodeTelemetry, NodeTelemetryTyped,
-    NodeUser, NodesSortBy, Toast, Traceroute, TracerouteItem,
+    AppConfig, AppGeneralConfig, AppUiConfig, Channel, Chat, ChatPosition, DashboardLayout, Device, FormData, FormId,
+    FormItemKey, FormValue, LogRecord, MeshPacketLogRecord, Message, Node, NodePosition, NodeTelemetry,
+    NodeTelemetryTyped, NodeUser, NodesSortBy, Toast, Traceroute, TracerouteItem,
 };
 
 #[derive(Debug, Clone, EnumProperty)]
@@ -30,6 +30,7 @@ pub enum StateAction {
     ConnectionLoadDbData,
     ConnectionLoadNodeConfig,
     ConnectionSuccess,
+    DashboardLayoutSet(DashboardLayout),
     ReconnectionBackoffSet(Duration),
     DbLoadRollback,
     DbLoadCommit,

@@ -50,7 +50,7 @@ impl<'a> Screen for Layout<'a> {
                 .get_hotkeys(state.my_node_key == Some(node_key));
         }
 
-        let hotkeys = match state.active_tab {
+        match state.active_tab {
             Tab::Chat => self.chat_screen.get_hotkeys(state),
             Tab::Nodes => self.nodes_screen.get_hotkeys(state),
             Tab::Dashboard => self.dashboard_screen.get_hotkeys(state),
@@ -58,12 +58,7 @@ impl<'a> Screen for Layout<'a> {
             Tab::Connection => self.connection_screen.get_hotkeys(state),
             Tab::Packets => self.packets_screen.get_hotkeys(state),
             Tab::Logs => self.logs_screen.get_hotkeys(state),
-        };
-
-        hotkeys
-            .into_iter()
-            .chain(std::iter::once(Hotkey::new("tab", "next tab")))
-            .collect()
+        }
     }
 
     fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {

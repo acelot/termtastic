@@ -1044,7 +1044,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     .as_string()
                     .parse::<f64>()
                     .map_err(|_| anyhow::anyhow!("Invalid coordinate"))?;
-                if coordinate < -90.0 || coordinate > 90.0 {
+                if !(-90.0..=90.0).contains(&coordinate) {
                     return Err(anyhow::anyhow!("should be between -90 and 90"));
                 }
                 Ok(())
@@ -1061,7 +1061,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     .as_string()
                     .parse::<f64>()
                     .map_err(|_| anyhow::anyhow!("Invalid coordinate"))?;
-                if coordinate < -180.0 || coordinate > 180.0 {
+                if !(-180.0..=180.0).contains(&coordinate) {
                     return Err(anyhow::anyhow!("should be between -180 and 180"));
                 }
                 Ok(())

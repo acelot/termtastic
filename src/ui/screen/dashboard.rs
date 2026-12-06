@@ -4,26 +4,43 @@ use crate::ui::prelude::*;
 
 pub struct Dashboard {
     scroll_view_state: ScrollViewState,
-    hardware_distribution_state: HardwareDistributionWidgetState,
-    role_distribution_state: RoleDistributionWidgetState,
+    editor_state: Option<DashboardEditorState>,
 }
 
 impl Dashboard {
     pub fn new() -> Self {
         Self {
             scroll_view_state: ScrollViewState::default(),
-            hardware_distribution_state: HardwareDistributionWidgetState::default(),
-            role_distribution_state: RoleDistributionWidgetState::default(),
+            editor_state: None,
         }
     }
 }
 
 impl Screen for Dashboard {
     fn get_hotkeys(&self, _state: &State) -> Vec<Hotkey> {
-        vec![Hotkey::new("↑↓".to_string(), "scroll".to_string())]
+        if let Some(editor_state) = &self.editor_state {
+            return editor_state.get_hotkeys();
+        }
+
+        vec![
+            Hotkey::new("↑↓".to_string(), "scroll".to_string()),
+            Hotkey::new("e".to_string(), "edit layout".to_string()),
+        ]
     }
 
-    fn handle_event(&mut self, _state: &State, event: &Event, _emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+        if self.editor_state.is_some() {
+            let action = self.editor_state.as_mut().expect("should be Some").handle_event(event);
+
+            match action {
+                DashboardEditorAction::Save(layout) => emit(UiEvent::DashboardLayoutSaveRequested(layout)),
+                DashboardEditorAction::Close => self.editor_state = None,
+                DashboardEditorAction::Consumed => {}
+            }
+
+            return true;
+        }
+
         match event {
             Event::Key(KeyEvent {
                 code,
@@ -47,6 +64,10 @@ impl Screen for Dashboard {
                     self.scroll_view_state.scroll_to_bottom();
                     return true;
                 }
+                KeyCode::Char('e') if modifiers.is_empty() => {
+                    self.editor_state = Some(DashboardEditorState::new(state.dashboard_layout.clone()));
+                    return true;
+                }
                 _ => {}
             },
             Event::Mouse(MouseEvent { kind, modifiers, .. }) => match kind {
@@ -67,65 +88,87 @@ impl Screen for Dashboard {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiEvent)) {
-        let is_big = area.width > 116;
-        let rows: [u16; 4] = if is_big { [8, 10, 14, 9] } else { [8, 10, 12, 9] };
+        let rows: Vec<u16> = state.dashboard_layout.rows.iter().map(|r| r.height).collect();
 
-        let content_size = Size::new(area.width - 2, rows.iter().sum());
-        let mut scroll_view = ScrollView::new(content_size)
-            .horizontal_scrollbar_visibility(ScrollbarVisibility::Never)
-            .vertical_scrollbar_symbols(DEFAULT_SCROLLBAR_SET)
-            .vertical_scrollbar_style(Style::new().dark_gray());
+        if rows.is_empty() {
+            PlaceholderWidget::dark_gray("empty dashboard, press <e> to edit").render(area, frame.buffer_mut());
+        } else {
+            let content_size = Size::new(area.width.saturating_sub(2), rows.iter().sum());
 
-        let v = Layout::vertical([
-            Constraint::Length(rows[0]),
-            Constraint::Length(rows[1]),
-            Constraint::Length(rows[2]),
-            Constraint::Length(rows[3]),
-        ])
-        .split(Rect::new(0, 0, content_size.width, content_size.height));
+            let mut scroll_view = ScrollView::new(content_size)
+                .horizontal_scrollbar_visibility(ScrollbarVisibility::Never)
+                .vertical_scrollbar_symbols(DEFAULT_SCROLLBAR_SET)
+                .vertical_scrollbar_style(Style::new().dark_gray());
 
-        // first row
-        let v0_h = Layout::horizontal(Constraint::from_fills([1, 1, 1, if is_big { 1 } else { 0 }])).split(v[0]);
+            let v = Layout::vertical(Constraint::from_lengths(rows)).split(Rect::new(
+                0,
+                0,
+                content_size.width,
+                content_size.height,
+            ));
 
-        scroll_view.render_widget(MyNodeWidget::new(state.into()), v0_h[0]);
-        scroll_view.render_widget(UptimeWidget::new(state.into()), v0_h[1]);
-        scroll_view.render_widget(OnlineNodesWidget::new(state.into()), v0_h[2]);
-        scroll_view.render_widget(ClockWidget, v0_h[3]);
+            for (i, row) in state.dashboard_layout.rows.iter().enumerate() {
+                match &row.columns {
+                    DashboardLayoutColumns::C111(c1, c2, c3) => {
+                        let [a1, a2, a3] = Layout::horizontal(Constraint::from_fills([1, 1, 1])).areas(v[i]);
+                        render_widget(c1.widget, state, &mut scroll_view, a1);
+                        render_widget(c2.widget, state, &mut scroll_view, a2);
+                        render_widget(c3.widget, state, &mut scroll_view, a3);
+                    }
+                    DashboardLayoutColumns::C12(c1, c2) => {
+                        let [a1, a2] = Layout::horizontal(Constraint::from_fills([1, 2])).areas(v[i]);
+                        render_widget(c1.widget, state, &mut scroll_view, a1);
+                        render_widget(c2.widget, state, &mut scroll_view, a2);
+                    }
+                    DashboardLayoutColumns::C21(c1, c2) => {
+                        let [a1, a2] = Layout::horizontal(Constraint::from_fills([2, 1])).areas(v[i]);
+                        render_widget(c1.widget, state, &mut scroll_view, a1);
+                        render_widget(c2.widget, state, &mut scroll_view, a2);
+                    }
+                    DashboardLayoutColumns::C3(c1) => {
+                        render_widget(c1.widget, state, &mut scroll_view, v[i]);
+                    }
+                }
+            }
 
-        // second row
-        let v1_h = Layout::horizontal(Constraint::from_fills([1, 1, 1])).split(v[1]);
+            scroll_view.render(area, frame.buffer_mut(), &mut self.scroll_view_state);
+        }
 
-        scroll_view.render_widget(HopsDistributionWidget::new(state.into()), v1_h[0]);
-        scroll_view.render_stateful_widget(
-            RoleDistributionWidget::new(state.into()),
-            v1_h[1],
-            &mut self.role_distribution_state,
-        );
-        scroll_view.render_stateful_widget(
-            HardwareDistributionWidget::new(state.into()),
-            v1_h[2],
-            &mut self.hardware_distribution_state,
-        );
+        if let Some(editor_state) = self.editor_state.as_mut() {
+            DashboardEditorWidget.render(area, frame.buffer_mut(), editor_state);
+        }
+    }
+}
 
-        // third row
-        scroll_view.render_widget(DeviceMetricsGraphWidget::new(state.into()), v[2]);
-
-        // fourth row
-        let v3_h = Layout::horizontal(Constraint::from_fills([1, 1, 1])).split(v[3]);
-
-        let node_distance_widget_data: NodeDistanceWidgetData = state.into();
-
-        scroll_view.render_widget(
-            NodeDistanceWidget::new(NodeDistanceWidgetMode::Nearest, &node_distance_widget_data),
-            v3_h[0],
-        );
-
-        scroll_view.render_widget(
-            NodeDistanceWidget::new(NodeDistanceWidgetMode::Farthest, &node_distance_widget_data),
-            v3_h[1],
-        );
-
-        // render scroll view
-        scroll_view.render(area, frame.buffer_mut(), &mut self.scroll_view_state);
+fn render_widget(widget: DashboardWidget, state: &State, scroll_view: &mut ScrollView, area: Rect) {
+    match widget {
+        DashboardWidget::Clock => scroll_view.render_widget(ClockWidget, area),
+        DashboardWidget::DeviceMetricsGraph => {
+            scroll_view.render_widget(DeviceMetricsGraphWidget::new(state.into()), area)
+        }
+        DashboardWidget::Empty => scroll_view.render_widget(
+            PlaceholderWidget::new(Paragraph::new("<empty>").dark_gray().dim().centered()),
+            area,
+        ),
+        DashboardWidget::FarthestNode => {
+            let data: NodeDistanceWidgetData = state.into();
+            scroll_view.render_widget(NodeDistanceWidget::new(NodeDistanceWidgetMode::Farthest, &data), area);
+        }
+        DashboardWidget::HardwareDistribution => {
+            let mut widget_state = HardwareDistributionWidgetState::default();
+            scroll_view.render_stateful_widget(HardwareDistributionWidget::new(state.into()), area, &mut widget_state);
+        }
+        DashboardWidget::HopsDistribution => scroll_view.render_widget(HopsDistributionWidget::new(state.into()), area),
+        DashboardWidget::MyNode => scroll_view.render_widget(MyNodeWidget::new(state.into()), area),
+        DashboardWidget::NearestNode => {
+            let data: NodeDistanceWidgetData = state.into();
+            scroll_view.render_widget(NodeDistanceWidget::new(NodeDistanceWidgetMode::Nearest, &data), area);
+        }
+        DashboardWidget::OnlineNodes => scroll_view.render_widget(OnlineNodesWidget::new(state.into()), area),
+        DashboardWidget::RoleDistribution => {
+            let mut widget_state = RoleDistributionWidgetState::default();
+            scroll_view.render_stateful_widget(RoleDistributionWidget::new(state.into()), area, &mut widget_state)
+        }
+        DashboardWidget::Uptime => scroll_view.render_widget(UptimeWidget::new(state.into()), area),
     }
 }

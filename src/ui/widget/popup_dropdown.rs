@@ -90,11 +90,10 @@ impl<'a> StatefulWidget for PopupDropdownWidget<'a> {
         let list_builder = ListBuilder::new(|context| {
             let variant = state.variants.get(context.index).unwrap();
 
-            let item = Line::from(Span::from(&variant.title)).patch_style(if context.is_selected {
-                Style::new().black().on_yellow()
-            } else {
-                Style::new()
-            });
+            let item = DropdownItemWidget {
+                text: &variant.title,
+                is_selected: context.is_selected,
+            };
 
             (item, 1)
         });
@@ -104,5 +103,24 @@ impl<'a> StatefulWidget for PopupDropdownWidget<'a> {
             .scrollbar(default_scrollbar());
 
         list.render(popup_block_area, buf, &mut state.list_state);
+    }
+}
+
+struct DropdownItemWidget<'a> {
+    pub text: &'a str,
+    pub is_selected: bool,
+}
+
+impl<'a> Widget for DropdownItemWidget<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let area = Rect::new(area.x, area.y, area.width - 2, area.height);
+
+        Line::from(Span::from(self.text))
+            .patch_style(if self.is_selected {
+                Style::new().black().on_yellow()
+            } else {
+                Style::new()
+            })
+            .render(area, buf);
     }
 }

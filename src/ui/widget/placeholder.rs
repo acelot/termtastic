@@ -41,9 +41,9 @@ impl<'a> Widget for PlaceholderWidget<'a> {
         Self: Sized,
     {
         let v = Layout::vertical([
-            Constraint::Fill(100),
+            Constraint::Fill(1),
             Constraint::Length(self.text.line_count(area.width) as u16),
-            Constraint::Fill(101),
+            Constraint::Fill(1),
         ])
         .split(area);
 

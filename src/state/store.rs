@@ -104,6 +104,7 @@ impl Store {
                     state.nodes_filter = cfg.nodes_filter;
                     state.app_ui_config = cfg.ui_config;
                     state.app_general_config = cfg.general_config;
+                    state.dashboard_layout = cfg.dashboard_layout;
 
                     update_nodes_view(state);
                     update_terminal_title(state);
@@ -1099,6 +1100,13 @@ impl Store {
             StateAction::AppGeneralConfigSet(config) => {
                 self.state_tx.send_modify(|state| {
                     state.app_general_config = config;
+                });
+
+                true
+            }
+            StateAction::DashboardLayoutSet(layout) => {
+                self.state_tx.send_modify(|state| {
+                    state.dashboard_layout = layout;
                 });
 
                 true

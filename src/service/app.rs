@@ -53,6 +53,9 @@ impl AppService {
                 UiEvent::TabPreviousRequested => {
                     let _ = self.state_action_tx.send(StateAction::TabSwitchToPrevious);
                 }
+                UiEvent::DashboardLayoutSaveRequested(layout) => {
+                    let _ = self.state_action_tx.send(StateAction::DashboardLayoutSet(layout));
+                }
                 UiEvent::CopyToClipboardRequested(text) => {
                     if let Some(clipboard) = self.clipboard.as_mut() {
                         match clipboard.set_text(text) {

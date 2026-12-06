@@ -34,6 +34,7 @@ pub struct AppConfig {
     pub devices: BTreeSet<Device>,
     pub nodes_sort_by: NodesSortBy,
     pub nodes_filter: String,
+    pub dashboard_layout: DashboardLayout,
     pub ui_config: AppUiConfig,
     pub general_config: AppGeneralConfig,
 }
@@ -46,6 +47,7 @@ impl From<&State> for AppConfig {
             devices: value.devices.clone(),
             nodes_sort_by: value.nodes_sort_by,
             nodes_filter: value.nodes_filter.clone(),
+            dashboard_layout: value.dashboard_layout.clone(),
             ui_config: value.app_ui_config.clone(),
             general_config: value.app_general_config.clone(),
         }
@@ -86,6 +88,7 @@ pub enum UiEvent {
         reply_id: Option<Uuid>,
     },
     CopyToClipboardRequested(String),
+    DashboardLayoutSaveRequested(DashboardLayout),
     DeviceRebootRequested,
     DeviceRediscoverRequested,
     DeviceRemoveRequested(Device),
@@ -1847,4 +1850,146 @@ impl SanitizeExt for String {
             .filter(|c| !c.is_control() || matches!(c, '\n' | '\r' | '\t'))
             .collect()
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash)]
+pub struct DashboardLayout {
+    pub rows: Vec<DashboardLayoutRow>,
+}
+
+impl Default for DashboardLayout {
+    fn default() -> Self {
+        Self {
+            rows: vec![
+                DashboardLayoutRow {
+                    height: 8,
+                    columns: DashboardLayoutColumns::C111(
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::MyNode,
+                        },
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::Uptime,
+                        },
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::OnlineNodes,
+                        },
+                    ),
+                },
+                DashboardLayoutRow {
+                    height: 10,
+                    columns: DashboardLayoutColumns::C111(
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::HopsDistribution,
+                        },
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::RoleDistribution,
+                        },
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::HardwareDistribution,
+                        },
+                    ),
+                },
+                DashboardLayoutRow {
+                    height: 14,
+                    columns: DashboardLayoutColumns::C3(DashboardLayoutCell {
+                        widget: DashboardWidget::DeviceMetricsGraph,
+                    }),
+                },
+                DashboardLayoutRow {
+                    height: 9,
+                    columns: DashboardLayoutColumns::C111(
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::NearestNode,
+                        },
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::FarthestNode,
+                        },
+                        DashboardLayoutCell {
+                            widget: DashboardWidget::Clock,
+                        },
+                    ),
+                },
+            ],
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash)]
+pub struct DashboardLayoutRow {
+    pub height: u16,
+    pub columns: DashboardLayoutColumns,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash)]
+pub enum DashboardLayoutColumns {
+    C111(DashboardLayoutCell, DashboardLayoutCell, DashboardLayoutCell),
+    C12(DashboardLayoutCell, DashboardLayoutCell),
+    C21(DashboardLayoutCell, DashboardLayoutCell),
+    C3(DashboardLayoutCell),
+}
+
+impl DashboardLayoutColumns {
+    pub fn cell_count(&self) -> usize {
+        match self {
+            Self::C111(..) => 3,
+            Self::C12(..) | Self::C21(..) => 2,
+            Self::C3(..) => 1,
+        }
+    }
+
+    pub fn cell(&self, index: usize) -> Option<&DashboardLayoutCell> {
+        match self {
+            Self::C111(c1, c2, c3) => [c1, c2, c3].get(index).copied(),
+            Self::C12(c1, c2) | Self::C21(c1, c2) => [c1, c2].get(index).copied(),
+            Self::C3(c1) => [c1].get(index).copied(),
+        }
+    }
+
+    pub fn cell_mut(&mut self, index: usize) -> Option<&mut DashboardLayoutCell> {
+        match self {
+            Self::C111(c1, c2, c3) => match index {
+                0 => Some(c1),
+                1 => Some(c2),
+                2 => Some(c3),
+                _ => None,
+            },
+            Self::C12(c1, c2) | Self::C21(c1, c2) => match index {
+                0 => Some(c1),
+                1 => Some(c2),
+                _ => None,
+            },
+            Self::C3(c1) => (index == 0).then_some(c1),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash)]
+pub struct DashboardLayoutCell {
+    pub widget: DashboardWidget,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash, Copy, EnumIter, Display)]
+pub enum DashboardWidget {
+    #[strum(to_string = "Clock")]
+    Clock,
+    #[strum(to_string = "Device Metrics")]
+    DeviceMetricsGraph,
+    #[strum(to_string = "Farthest Node")]
+    FarthestNode,
+    #[strum(to_string = "Hardware")]
+    HardwareDistribution,
+    #[strum(to_string = "Hops")]
+    HopsDistribution,
+    #[strum(to_string = "My Node")]
+    MyNode,
+    #[strum(to_string = "Nearest Node")]
+    NearestNode,
+    #[strum(to_string = "Online Nodes")]
+    OnlineNodes,
+    #[strum(to_string = "Roles")]
+    RoleDistribution,
+    #[strum(to_string = "Uptime")]
+    Uptime,
+    #[strum(to_string = "<empty>")]
+    Empty,
 }
