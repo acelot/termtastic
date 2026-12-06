@@ -195,7 +195,7 @@ impl<'a> Screen for Settings<'a> {
                 Some(Hotkey::new("c", "copy")),
                 Some(Hotkey::new("esc", "return").alt("←")),
             ],
-            SettingsFormState::Saving { .. } => vec![],
+            SettingsFormState::Saving { .. } => vec![Some(Hotkey::new("esc", "cancel"))],
         }
         .into_iter()
         .flatten()
@@ -420,6 +420,11 @@ impl<'a> Screen for Settings<'a> {
                         emit(UiEvent::SettingsFormCancelRequested);
                         self.form_list_state = ListState::default();
                     }
+
+                    return true;
+                }
+                (KeyCode::Esc, SettingsFormState::Saving { id }) if modifiers.is_empty() => {
+                    emit(UiEvent::SettingsFormSavingCancelled(*id));
 
                     return true;
                 }

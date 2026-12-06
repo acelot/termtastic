@@ -114,6 +114,7 @@ pub enum UiEvent {
     SettingsFormItemSubmitted(&'static FormItem, FormValue),
     SettingsFormResetRequested,
     SettingsFormSaveRequested(FormId),
+    SettingsFormSavingCancelled(FormId),
     SettingsFormSelected(FormId),
     TabNextRequested,
     TabPreviousRequested,

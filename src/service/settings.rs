@@ -107,6 +107,18 @@ impl SettingsService {
             {
                 self.start_config_loading(FormId::ModuleCannedMessage);
             }
+            Ok(StateAction::NodeLastPositionSet(position))
+                if Some(position.node_key) == state.my_node_key
+                    && matches!(
+                        state.settings_form_state,
+                        SettingsFormState::Loaded {
+                            id: FormId::DevicePosition,
+                            ..
+                        }
+                    ) =>
+            {
+                self.start_config_loading(FormId::DevicePosition);
+            }
             Err(broadcast::error::RecvError::Lagged(n)) => {
                 tracing::warn!("broadcast receiver lagged by {} events", n);
             }
@@ -146,6 +158,15 @@ impl SettingsService {
                             .state_action_tx
                             .send(StateAction::SettingsFormSavingFailed { id: form_id });
                     }
+                }
+                UiEvent::SettingsFormSavingCancelled(form_id) => {
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::warning("saving cancelled")));
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::SettingsFormSavingFailed { id: form_id });
                 }
                 UiEvent::SettingsFormItemSubmitted(form_item, value) => {
                     let _ = self.state_action_tx.send(StateAction::SettingsFormValueSet {
