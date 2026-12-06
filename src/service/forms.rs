@@ -30,7 +30,7 @@ use strum::IntoEnumIterator;
 use crate::serde::to_formdata;
 use crate::types::{
     AppGeneralConfig, AppUiConfig, Channel, FormBitMaskVariant, FormData, FormEnumVariant, FormId, FormItem,
-    FormItemKey, FormItemKind, FormValue, UiEvent,
+    FormItemKey, FormItemKind, FormValue, PositionConfigWithPosition, UiEvent,
 };
 use nameof::name_of;
 
@@ -938,6 +938,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
         ]),
     );
 
+    let has_fixed_position = |data: &FormData| {
+        data.get(name_of!(fixed_position in PositionConfig))
+            .expect("should exists")
+            .as_bool()
+    };
+
     forms.insert(
         FormId::DevicePosition,
         Vec::from([
@@ -1027,6 +1033,47 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 Some("If set, this node is at a fixed position."),
                 FormItemKind::Switch,
             ),
+            FormItem::new(
+                FormItemKey::Simple(name_of!(latitude in PositionConfigWithPosition)),
+                "  Latitude",
+                Some("Node's fixed position latitude"),
+                FormItemKind::InputOfString,
+            )
+            .with_validator(|val| {
+                let coordinate = val
+                    .as_string()
+                    .parse::<f64>()
+                    .map_err(|_| anyhow::anyhow!("Invalid coordinate"))?;
+                if coordinate < -90.0 || coordinate > 90.0 {
+                    return Err(anyhow::anyhow!("should be between -90 and 90"));
+                }
+                Ok(())
+            })
+            .with_visibility(has_fixed_position),
+            FormItem::new(
+                FormItemKey::Simple(name_of!(longitude in PositionConfigWithPosition)),
+                "  Longitude",
+                Some("Node's fixed position longitude"),
+                FormItemKind::InputOfString,
+            )
+            .with_validator(|val| {
+                let coordinate = val
+                    .as_string()
+                    .parse::<f64>()
+                    .map_err(|_| anyhow::anyhow!("Invalid coordinate"))?;
+                if coordinate < -180.0 || coordinate > 180.0 {
+                    return Err(anyhow::anyhow!("should be between -180 and 180"));
+                }
+                Ok(())
+            })
+            .with_visibility(has_fixed_position),
+            FormItem::new(
+                FormItemKey::Simple(name_of!(altitude in PositionConfigWithPosition)),
+                "  Altitude (MSL)",
+                Some("Node's fixed position altitude above the sea level"),
+                FormItemKind::InputOfInt32,
+            )
+            .with_visibility(has_fixed_position),
             FormItem::new(
                 FormItemKey::Simple(name_of!(gps_mode in PositionConfig)),
                 "GPS Mode",
