@@ -1444,6 +1444,10 @@ fn get_traceroute_unknown_nodes(traceroute: &[TracerouteItem], nodes: &HashMap<u
         .iter()
         .filter_map(|item| match item {
             TracerouteItem::Node(node_key) => {
+                if *node_key == 0 || *node_key == u32::MAX {
+                    return None;
+                }
+
                 if nodes.contains_key(node_key) {
                     return None;
                 }
