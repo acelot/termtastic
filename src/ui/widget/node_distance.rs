@@ -1,3 +1,4 @@
+use meshtastic::protobufs::position::LocSource;
 use ratatui::{
     prelude::*,
     widgets::{Block, BorderType, Borders, Padding},
@@ -132,6 +133,10 @@ impl<'a> From<&'a State> for NodeDistanceWidgetData<'a> {
             let Some(node_pos) = value.nodes_last_position.get(&node.key) else {
                 continue;
             };
+
+            if node_pos.position.location_source() == LocSource::LocUnset {
+                continue;
+            }
 
             let distance = distance_in_meters(my_coords, node_pos.coordinates());
 
