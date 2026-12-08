@@ -75,32 +75,58 @@ impl<'a> Widget for NodeDistanceWidget<'a> {
 
         let (num_widget_width, num_widget_height) = num_widget.size();
 
-        let v = Layout::vertical([
-            Constraint::Length(1),
-            Constraint::Min(0),
-            Constraint::Length(num_widget_height),
-            Constraint::Min(0),
-            Constraint::Length(1),
-        ])
-        .split(block_area);
+        if block_area.height > 4 {
+            let v = Layout::vertical([
+                Constraint::Length(1),
+                Constraint::Min(0),
+                Constraint::Length(num_widget_height),
+                Constraint::Min(0),
+                Constraint::Length(1),
+            ])
+            .split(block_area);
 
-        let v2_h = Layout::horizontal([
-            Constraint::Min(0),
-            Constraint::Length(num_widget_width),
-            Constraint::Min(0),
-        ])
-        .split(v[2]);
+            let v2_h = Layout::horizontal([
+                Constraint::Min(0),
+                Constraint::Length(num_widget_width),
+                Constraint::Min(0),
+            ])
+            .split(v[2]);
 
-        Line::from(vec![
-            short_name_to_span(node, false),
-            Span::from(" "),
-            Span::from(node.long_name()),
-        ])
-        .render(v[0], buf);
+            Line::from(vec![
+                short_name_to_span(node, false),
+                Span::from(" "),
+                Span::from(node.long_name()),
+            ])
+            .render(v[0], buf);
 
-        num_widget.render(v2_h[1], buf);
+            num_widget.render(v2_h[1], buf);
 
-        unit_line.centered().render(v[4], buf);
+            unit_line.centered().render(v[4], buf);
+        } else {
+            let v = Layout::vertical([Constraint::Length(num_widget_height), Constraint::Length(1)]).split(block_area);
+
+            let v0_h = Layout::horizontal([
+                Constraint::Min(0),
+                Constraint::Length(num_widget_width),
+                Constraint::Min(0),
+            ])
+            .split(v[0]);
+
+            num_widget.render(v0_h[1], buf);
+
+            let v1_h = Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)]).split(v[1]);
+
+            Line::from(vec![
+                short_name_to_span(node, false),
+                Span::from(" "),
+                Span::from(node.long_name()),
+            ])
+            .render(v1_h[0], buf);
+
+            Line::from(Span::from(if distance < 1000.0 { "m" } else { "km" }).dark_gray())
+                .right_aligned()
+                .render(v1_h[1], buf);
+        }
     }
 }
 

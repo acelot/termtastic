@@ -174,7 +174,10 @@ fn render_widget(widget: DashboardWidget, state: &State, scroll_view: &mut Scrol
             let mut widget_state = HardwareDistributionWidgetState::default();
             scroll_view.render_stateful_widget(HardwareDistributionWidget::new(state.into()), area, &mut widget_state);
         }
-        DashboardWidget::HopsDistribution => scroll_view.render_widget(HopsDistributionWidget::new(state.into()), area),
+        DashboardWidget::HopsDistribution => {
+            let mut widget_state = HopsDistributionWidgetState::default();
+            scroll_view.render_stateful_widget(HopsDistributionWidget::new(state.into()), area, &mut widget_state);
+        }
         DashboardWidget::MyNode => scroll_view.render_widget(MyNodeWidget::new(state.into()), area),
         DashboardWidget::NearestNode => {
             let data: NodeDistanceWidgetData = state.into();

@@ -4,11 +4,17 @@ use ratatui::{
     prelude::*,
     widgets::{Block, BorderType, Borders, Padding},
 };
+use tui_widget_list::{ListBuilder, ListState, ListView};
 
 use crate::state::State;
 
 pub struct HopsDistributionWidget {
     data: HopsDistributionWidgetData,
+}
+
+#[derive(Default)]
+pub struct HopsDistributionWidgetState {
+    list_state: ListState,
 }
 
 impl HopsDistributionWidget {
@@ -17,8 +23,10 @@ impl HopsDistributionWidget {
     }
 }
 
-impl Widget for HopsDistributionWidget {
-    fn render(self, area: Rect, buf: &mut Buffer)
+impl StatefulWidget for HopsDistributionWidget {
+    type State = HopsDistributionWidgetState;
+
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State)
     where
         Self: Sized,
     {
@@ -31,8 +39,6 @@ impl Widget for HopsDistributionWidget {
 
         let block_area = block.inner(area);
         block.render(area, buf);
-
-        let v = Layout::vertical(Constraint::from_lengths([1, 1, 1, 1, 1, 1, 1, 1])).split(block_area);
 
         let (hop_max_online, hop_max_total) =
             self.data
@@ -49,45 +55,76 @@ impl Widget for HopsDistributionWidget {
                     (mo, mt)
                 });
 
-        let online_digits = hop_max_online.checked_ilog10().unwrap_or(0) as u16 + 1;
-        let total_digits = hop_max_total.checked_ilog10().unwrap_or(0) as u16 + 1;
+        let list_builder = ListBuilder::new(|context| {
+            let (online, total) = self.data.get(&(context.index as u32)).unwrap();
 
-        for hop in 0..=7u32 {
-            let h = Layout::horizontal([
-                Constraint::Length(3),
-                Constraint::Fill(1),
-                Constraint::Length(2),
-                Constraint::Length(online_digits),
-                Constraint::Length(1),
-                Constraint::Length(total_digits),
-            ])
-            .split(v[hop as usize]);
+            let item = ListItemWidget {
+                index: context.index,
+                online: *online,
+                total: *total,
+                hop_max_online,
+                hop_max_total,
+            };
 
-            Span::from(if hop > 0 { hop.to_string() } else { "*".to_owned() }).render(h[0], buf);
+            (item, 1)
+        });
 
-            let (hop_online, hop_total) = self.data[&hop];
+        let list = ListView::new(list_builder, self.data.len());
 
-            let online_percent = hop_online as f32 * 100.0 / hop_max_total as f32;
-            let total_percent = hop_total as f32 * 100.0 / hop_max_total as f32;
-            let online_width: usize = (h[1].width as f32 * online_percent / 100.0).round() as usize;
-            let total_width: usize = (h[1].width as f32 * total_percent / 100.0).round() as usize;
+        list.render(block_area, buf, &mut state.list_state);
+    }
+}
 
-            Line::from(vec![
-                Span::from("■".repeat(online_width)).green(),
-                Span::from("■".repeat(total_width.saturating_sub(online_width)))
-                    .dark_gray()
-                    .dim(),
-            ])
-            .render(h[1], buf);
+struct ListItemWidget {
+    pub index: usize,
+    pub online: u32,
+    pub total: u32,
+    pub hop_max_online: u32,
+    pub hop_max_total: u32,
+}
 
-            Line::from(Span::from(hop_online.to_string()).green())
-                .right_aligned()
-                .render(h[3], buf);
+impl Widget for ListItemWidget {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let max_online_digits = self.hop_max_online.checked_ilog10().unwrap_or(0) as u16 + 1;
+        let max_total_digits = self.hop_max_total.checked_ilog10().unwrap_or(0) as u16 + 1;
 
-            Line::from(Span::from(hop_total.to_string()).dark_gray())
-                .right_aligned()
-                .render(h[5], buf);
-        }
+        let [hop_area, gauge_area, _, online_area, _, total_area] = Layout::horizontal([
+            Constraint::Length(3),
+            Constraint::Fill(1),
+            Constraint::Length(2),
+            Constraint::Length(max_online_digits),
+            Constraint::Length(1),
+            Constraint::Length(max_total_digits),
+        ])
+        .areas(area);
+
+        Span::from(if self.index > 0 {
+            self.index.to_string()
+        } else {
+            "*".to_owned()
+        })
+        .render(hop_area, buf);
+
+        let online_percent = self.online as f32 * 100.0 / self.hop_max_total as f32;
+        let total_percent = self.total as f32 * 100.0 / self.hop_max_total as f32;
+        let online_width: usize = (gauge_area.width as f32 * online_percent / 100.0).round() as usize;
+        let total_width: usize = (gauge_area.width as f32 * total_percent / 100.0).round() as usize;
+
+        Line::from(vec![
+            Span::from("■".repeat(online_width)).green(),
+            Span::from("■".repeat(total_width.saturating_sub(online_width)))
+                .dark_gray()
+                .dim(),
+        ])
+        .render(gauge_area, buf);
+
+        Line::from(Span::from(self.online.to_string()).green())
+            .right_aligned()
+            .render(online_area, buf);
+
+        Line::from(Span::from(self.total.to_string()).dark_gray())
+            .right_aligned()
+            .render(total_area, buf);
     }
 }
 

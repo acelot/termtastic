@@ -19,7 +19,7 @@ use crate::{
 };
 use strum::IntoEnumIterator;
 
-pub const MIN_ROW_HEIGHT: u16 = 8;
+pub const MIN_ROW_HEIGHT: u16 = 6;
 pub const MAX_ROW_HEIGHT: u16 = 14;
 
 static DASHBOARD_WIDGET_VARIANTS: LazyLock<Vec<FormEnumVariant>> = LazyLock::new(|| {
