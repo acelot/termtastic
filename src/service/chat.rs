@@ -173,7 +173,7 @@ impl ChatService {
                     self.handle_mesh_packet(*mesh_packet);
                 }
                 MeshtasticEvent::MessageRejected(e) => {
-                    tracing::error!("message rejected: {}", e);
+                    tracing::error!("message rejected: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -242,7 +242,7 @@ impl ChatService {
                     });
                 }
                 Err(_) => {
-                    tracing::warn!(message_id = data.request_id, "unknown routing error code: {}", e);
+                    tracing::warn!(message_id = data.request_id, "unknown routing error code: {:?}", e);
                 }
             },
             MeshPacketVariant::Decoded {

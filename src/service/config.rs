@@ -60,7 +60,7 @@ impl ConfigService {
                     let _ = self.state_action_tx.send(StateAction::AppConfigApply(app_config));
                 }
                 Err(e) => {
-                    tracing::error!("can't load app config: {}", e);
+                    tracing::error!("can't load app config: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -95,7 +95,7 @@ impl ConfigService {
 
                 if app_config_hash != self.app_config_last_hash {
                     if let Err(e) = confy::store_path(self.config_path.as_path(), &app_config) {
-                        tracing::error!("failed to save config: {}", e);
+                        tracing::error!("failed to save config: {:?}", e);
 
                         let _ = self
                             .state_action_tx

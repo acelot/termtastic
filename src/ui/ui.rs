@@ -92,7 +92,7 @@ impl<'a> Ui<'a> {
                     self.redraw(terminal)?;
                 }
             }
-            Some(Err(e)) => tracing::error!("event catching error {}", e),
+            Some(Err(e)) => tracing::error!("event catching error {:?}", e),
             None => subsys.request_shutdown(),
         }
 

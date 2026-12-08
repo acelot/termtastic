@@ -148,7 +148,7 @@ impl SettingsService {
                         .send(StateAction::Toast(Toast::normal("saving...")));
 
                     if let Err(e) = self.save_config(form_id) {
-                        tracing::error!("settings save failed: {}", e);
+                        tracing::error!("settings save failed: {:?}", e);
 
                         let _ = self
                             .state_action_tx

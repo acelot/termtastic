@@ -182,7 +182,7 @@ impl MeshtasticService {
                     .send_admin_message(my_node_num, admin_message::PayloadVariant::RebootSeconds(secs))
                     .await
                 {
-                    tracing::error!("RebootSeconds send failed: {}", e);
+                    tracing::error!("RebootSeconds send failed: {:?}", e);
                     let _ = self.event_tx.send(MeshtasticEvent::RebootFailed);
                 }
             }
@@ -191,7 +191,7 @@ impl MeshtasticService {
                     .send_admin_message(my_node_num, admin_message::PayloadVariant::ShutdownSeconds(secs))
                     .await
                 {
-                    tracing::error!("ShutdownSeconds send failed: {}", e);
+                    tracing::error!("ShutdownSeconds send failed: {:?}", e);
                     let _ = self.event_tx.send(MeshtasticEvent::ShutdownFailed);
                 }
             }
@@ -208,7 +208,7 @@ impl MeshtasticService {
                     )
                     .await
                 {
-                    tracing::error!("GetCannedMessageModuleMessagesRequest send failed: {}", e);
+                    tracing::error!("GetCannedMessageModuleMessagesRequest send failed: {:?}", e);
                     let _ = self.event_tx.send(MeshtasticEvent::CannedMessagesLoadFailed);
                 }
             }
@@ -220,7 +220,7 @@ impl MeshtasticService {
                     )
                     .await
                 {
-                    tracing::error!("SetCannedMessageModuleMessages send failed: {}", e);
+                    tracing::error!("SetCannedMessageModuleMessages send failed: {:?}", e);
                     let _ = self.event_tx.send(MeshtasticEvent::CannedMessagesSaveFailed);
                 }
             }
@@ -608,7 +608,7 @@ impl MeshtasticService {
             subsys.initiate_shutdown();
 
             if let Err(e) = subsys.join().await {
-                tracing::error!("radio subsystem shutdown failed: {}", e);
+                tracing::error!("radio subsystem shutdown failed: {:?}", e);
             }
         }
 
@@ -616,7 +616,7 @@ impl MeshtasticService {
             let _ = stream_api
                 .disconnect()
                 .await
-                .inspect_err(|e| tracing::error!("stream api disconnect error: {}", e));
+                .inspect_err(|e| tracing::error!("stream api disconnect error: {:?}", e));
         }
     }
 

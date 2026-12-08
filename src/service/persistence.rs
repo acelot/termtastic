@@ -104,7 +104,7 @@ impl PersistenceService {
                         Arc::new(repository)
                     }
                     Err(e) => {
-                        tracing::error!("DB initialization failed: {}", e);
+                        tracing::error!("DB initialization failed: {:?}", e);
 
                         let _ = self.state_action_tx.send(StateAction::DbLoadRollback);
 
@@ -134,7 +134,7 @@ impl PersistenceService {
                             let _ = state_action_tx.send(StateAction::DbLoadCommit);
                         }
                         Ok(Err(e)) => {
-                            tracing::error!("DB loading failed: {}", e);
+                            tracing::error!("DB loading failed: {:?}", e);
 
                             let _ = state_action_tx.send(StateAction::DbLoadRollback);
 
@@ -143,7 +143,7 @@ impl PersistenceService {
                             )));
                         }
                         Err(e) => {
-                            tracing::error!("DB loading timed out: {}", e);
+                            tracing::error!("DB loading timed out: {:?}", e);
 
                             let _ = state_action_tx.send(StateAction::DbLoadRollback);
 
@@ -172,7 +172,7 @@ impl PersistenceService {
                 };
 
                 if let Err(e) = repository.node_upsert(node_entity).await {
-                    tracing::error!("node upsert failed: {}", e);
+                    tracing::error!("node upsert failed: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -185,7 +185,7 @@ impl PersistenceService {
                 };
 
                 if let Err(e) = repository.node_remove(node_key).await {
-                    tracing::error!("node delete failed: {}", e);
+                    tracing::error!("node delete failed: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -200,7 +200,7 @@ impl PersistenceService {
                 let telemetry_entity = match (*node_telemetry).try_into() {
                     Ok(e) => e,
                     Err(e) => {
-                        tracing::error!("can't convert NodeTelemetry into DB entity: {}", e);
+                        tracing::error!("can't convert NodeTelemetry into DB entity: {:?}", e);
                         return;
                     }
                 };
@@ -208,7 +208,7 @@ impl PersistenceService {
                 match repository.telemetry_insert(telemetry_entity).await {
                     Ok(_) => {}
                     Err(e) => {
-                        tracing::error!("telemetry insert failed: {}", e);
+                        tracing::error!("telemetry insert failed: {:?}", e);
                     }
                 };
             }
@@ -220,7 +220,7 @@ impl PersistenceService {
                 match repository.position_insert(node_position.into()).await {
                     Ok(_) => {}
                     Err(e) => {
-                        tracing::error!("position insert failed: {}", e);
+                        tracing::error!("position insert failed: {:?}", e);
                     }
                 };
             }
@@ -244,14 +244,14 @@ impl PersistenceService {
                                 .send(StateAction::NodeInfoPositionSet(items.iter().map(Into::into).collect()));
                         }
                         Ok(Err(e)) => {
-                            tracing::error!("position loading failed: {}", e);
+                            tracing::error!("position loading failed: {:?}", e);
 
                             let _ = state_action_tx.send(StateAction::Toast(Toast::error(
                                 "An error occurred while loading position data",
                             )));
                         }
                         Err(e) => {
-                            tracing::error!("position loading timed out: {}", e);
+                            tracing::error!("position loading timed out: {:?}", e);
 
                             let _ = state_action_tx.send(StateAction::Toast(Toast::error(
                                 "An error occurred while loading position data",
@@ -279,13 +279,13 @@ impl PersistenceService {
                 let traceroute_entity = match traceroute.try_into() {
                     Ok(e) => e,
                     Err(e) => {
-                        tracing::error!("can't convert Traceroute into DB entity: {}", e);
+                        tracing::error!("can't convert Traceroute into DB entity: {:?}", e);
                         return;
                     }
                 };
 
                 if let Err(e) = repository.traceroute_upsert(traceroute_entity).await {
-                    tracing::error!("traceroute upsert failed: {}", e);
+                    tracing::error!("traceroute upsert failed: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -298,7 +298,7 @@ impl PersistenceService {
                 };
 
                 if let Err(e) = repository.message_upsert(message.into()).await {
-                    tracing::error!("message upsert failed: {}", e);
+                    tracing::error!("message upsert failed: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -334,7 +334,7 @@ impl PersistenceService {
                     )
                     .await
                 {
-                    tracing::error!("message update failed: {}", e);
+                    tracing::error!("message update failed: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -354,7 +354,7 @@ impl PersistenceService {
                     .message_update_delivery_state(message_id, DeliveryState::RoutingError(error))
                     .await
                 {
-                    tracing::error!("message update failed: {}", e);
+                    tracing::error!("message update failed: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -423,7 +423,7 @@ impl PersistenceService {
                             })));
                         }
                         Ok(Err(e)) => {
-                            tracing::error!("previous messages loading failed: {}", e);
+                            tracing::error!("previous messages loading failed: {:?}", e);
 
                             let _ = StateAction::PreviousMessagesLoadFailed;
 
@@ -432,7 +432,7 @@ impl PersistenceService {
                             )));
                         }
                         Err(e) => {
-                            tracing::error!("previous messages loading timed out: {}", e);
+                            tracing::error!("previous messages loading timed out: {:?}", e);
 
                             let _ = StateAction::PreviousMessagesLoadFailed;
 
@@ -459,7 +459,7 @@ impl PersistenceService {
                 };
 
                 if let Err(e) = repository.chat_position_upsert(data.into()).await {
-                    tracing::error!("chat position save failed: {}", e);
+                    tracing::error!("chat position save failed: {:?}", e);
 
                     let _ = self
                         .state_action_tx
@@ -472,7 +472,7 @@ impl PersistenceService {
                 };
 
                 if let Err(e) = repository.message_remove_all_by_chat(chat).await {
-                    tracing::error!("chat purge failed: {}", e);
+                    tracing::error!("chat purge failed: {:?}", e);
 
                     let _ = self
                         .state_action_tx

@@ -183,7 +183,7 @@ impl<'a> Screen for Connection<'a> {
                             self.is_tcp_form_visible = false;
                         }
                         Err(e) => {
-                            self.popup_input_state.set_error(format!("invalid address: {}", e));
+                            self.popup_input_state.set_error(format!("invalid address: {:?}", e));
                         }
                     },
                     KeyCode::Esc => {

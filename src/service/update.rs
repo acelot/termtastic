@@ -19,7 +19,7 @@ const RELEASES_URL: &str = "https://api.github.com/repos/acelot/termtastic/relea
 
 static PARSED_APP_VERSION: LazyLock<Version> = LazyLock::new(|| {
     Version::parse(APP_VERSION.replacen('v', "", 1).as_str())
-        .inspect_err(|e| tracing::error!("can't parse APP_VERSION: {}", e))
+        .inspect_err(|e| tracing::error!("can't parse APP_VERSION: {:?}", e))
         .unwrap_or(Version::new(0, 0, 0))
 });
 

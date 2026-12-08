@@ -94,7 +94,7 @@ impl NodesService {
                     let user = match my_node.try_into() {
                         Ok(user) => user,
                         Err(e) => {
-                            tracing::error!("NodeInfo broadcast failed: {}", e);
+                            tracing::error!("NodeInfo broadcast failed: {:?}", e);
 
                             let _ = self
                                 .state_action_tx
@@ -203,7 +203,7 @@ impl NodesService {
                         }
                     }
                     Err(e) => {
-                        tracing::debug!(node_key = node_info.num, "can't convert NodeInfo into Node: {}", e);
+                        tracing::debug!(node_key = node_info.num, "can't convert NodeInfo into Node: {:?}", e);
                     }
                 };
             }

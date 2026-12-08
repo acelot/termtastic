@@ -296,19 +296,19 @@ impl ConnectionService {
             );
 
             if let Err(e) = r1 {
-                tracing::error!("Serial devices discovering failed: {}", e);
+                tracing::error!("Serial devices discovering failed: {:?}", e);
 
                 let _ = state_action_tx.send(StateAction::Toast(Toast::error("Serial devices discovering failed")));
             }
 
             if let Err(e) = r2 {
-                tracing::error!("BLE devices discovering failed: {}", e);
+                tracing::error!("BLE devices discovering failed: {:?}", e);
 
                 let _ = state_action_tx.send(StateAction::Toast(Toast::error("BLE devices discovering failed")));
             }
 
             if let Err(e) = r3 {
-                tracing::error!("TCP devices discovering failed: {}", e);
+                tracing::error!("TCP devices discovering failed: {:?}", e);
 
                 let _ = state_action_tx.send(StateAction::Toast(Toast::error("TCP devices discovering failed")));
             }
