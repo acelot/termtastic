@@ -6,6 +6,8 @@ use jiff::{SignedDuration, Timestamp, Zoned, tz::TimeZone};
 use meshtastic::protobufs::config;
 use ordermap::OrderMap;
 use ratatui::{
+    buffer::Buffer,
+    layout::Rect,
     style::{Color, Modifier, Style, Stylize},
     symbols::scrollbar::Set as ScrollbarSet,
     text::{Line, Span},
@@ -601,5 +603,15 @@ impl ListStateExt for ListState {
         }
 
         false
+    }
+}
+
+pub fn dim_area(area: &mut Rect, buf: &mut Buffer) {
+    for y in area.top()..area.bottom() {
+        for x in area.left()..area.right() {
+            if let Some(cell) = buf.cell_mut((x, y)) {
+                cell.modifier.insert(Modifier::DIM);
+            }
+        }
     }
 }

@@ -6,12 +6,37 @@ use ratatui::{
 use crate::types::Hotkey;
 
 pub struct HotkeysWidget<'a> {
-    items: &'a Vec<Hotkey>,
+    paragraph: Paragraph<'a>,
 }
 
 impl<'a> HotkeysWidget<'a> {
-    pub fn new(items: &'a Vec<Hotkey>) -> Self {
-        Self { items }
+    pub fn new<I>(items: I) -> Self
+    where
+        I: IntoIterator<Item = Hotkey>,
+    {
+        let spans: Vec<Span> = items
+            .into_iter()
+            .flat_map(|Hotkey { key, alt, label }| {
+                [
+                    Some(Span::from(key.clone())),
+                    alt.is_some().then_some(Span::from("/").dark_gray()),
+                    alt.map(Span::from),
+                    Some(Span::from("\u{00A0}")),
+                    Some(Span::from(label.clone()).dark_gray()),
+                    Some(Span::from("\u{00A0} ")),
+                ]
+                .into_iter()
+                .flatten()
+            })
+            .collect();
+
+        let paragraph = Paragraph::new(Line::from(spans)).wrap(Wrap { trim: false });
+
+        Self { paragraph }
+    }
+
+    pub fn height(&self, area: Rect) -> usize {
+        self.paragraph.line_count(area.width)
     }
 }
 
@@ -20,25 +45,6 @@ impl<'a> Widget for HotkeysWidget<'a> {
     where
         Self: Sized,
     {
-        let spans: Vec<Span> = self
-            .items
-            .iter()
-            .flat_map(|Hotkey { key, alt, label }| {
-                [
-                    Some(Span::from(key.clone())),
-                    alt.is_some().then_some(Span::from("/").dark_gray()),
-                    alt.as_ref().map(Span::from),
-                    Some(Span::from("\u{00A0}")),
-                    Some(Span::from(label.clone()).dark_gray()),
-                    Some(Span::from("  ")),
-                ]
-                .into_iter()
-                .flatten()
-            })
-            .collect();
-
-        Paragraph::new(Line::from(spans))
-            .wrap(Wrap { trim: false })
-            .render(area, buf);
+        self.paragraph.render(area, buf);
     }
 }

@@ -19,11 +19,8 @@ use crate::{
 };
 use strum::IntoEnumIterator;
 
-const MIN_ROW_HEIGHT: u16 = 8;
-const MAX_ROW_HEIGHT: u16 = 14;
-const ROW_BOX_HEIGHT: u16 = 3;
-const HEIGHT_BLOCK_WIDTH: u16 = 5;
-const WIDGET_DROPDOWN_WIDTH: u16 = 30;
+pub const MIN_ROW_HEIGHT: u16 = 8;
+pub const MAX_ROW_HEIGHT: u16 = 14;
 
 static DASHBOARD_WIDGET_VARIANTS: LazyLock<Vec<FormEnumVariant>> = LazyLock::new(|| {
     DashboardWidget::iter()
@@ -85,11 +82,12 @@ impl DashboardEditorState {
         [
             has_rows.then_some(Hotkey::new("↑↓", "navigate").alt("←→")),
             has_rows.then_some(Hotkey::new("enter", "widget")),
-            has_rows.then_some(Hotkey::new("+", "height").alt("-")),
+            Some(Hotkey::new("a", "row above")),
+            Some(Hotkey::new("b", "row below")),
             has_rows.then_some(Hotkey::new("c", "columns")),
-            Some(Hotkey::new("a", "add row")),
-            (!has_rows).then_some(Hotkey::new("d", "default")),
+            has_rows.then_some(Hotkey::new("+", "height").alt("-")),
             has_rows.then_some(Hotkey::new("del", "delete row")),
+            (!has_rows).then_some(Hotkey::new("d", "default")),
             self.is_changed().then_some(Hotkey::new("s", "save")),
             self.is_changed().then_some(Hotkey::new("r", "reset")),
             Some(Hotkey::new("esc", "close")),
@@ -151,7 +149,8 @@ impl DashboardEditorState {
             KeyCode::Char('+') | KeyCode::Char('=') => self.change_height(1),
             KeyCode::Char('-') | KeyCode::Char('_') => self.change_height(-1),
             KeyCode::Char('c') => self.cycle_columns(),
-            KeyCode::Char('a') => self.add_row(),
+            KeyCode::Char('a') => self.add_row(true),
+            KeyCode::Char('b') => self.add_row(false),
             KeyCode::Delete | KeyCode::Backspace => self.delete_row(),
             KeyCode::Char('s') => {
                 self.original = self.layout.clone();
@@ -267,7 +266,7 @@ impl DashboardEditorState {
         self.clamp_selection();
     }
 
-    fn add_row(&mut self) {
+    fn add_row(&mut self, above: bool) {
         let row = DashboardLayoutRow {
             height: MIN_ROW_HEIGHT,
             columns: DashboardLayoutColumns::C3(DashboardLayoutCell {
@@ -278,7 +277,12 @@ impl DashboardEditorState {
         let index = if self.layout.rows.is_empty() {
             0
         } else {
-            (self.selected_row + 1).min(self.layout.rows.len())
+            (if above {
+                self.selected_row
+            } else {
+                self.selected_row + 1
+            })
+            .min(self.layout.rows.len())
         };
 
         self.layout.rows.insert(index, row);
@@ -377,7 +381,7 @@ impl StatefulWidget for DashboardEditorWidget {
                 selected_cell,
             };
 
-            (widget, ROW_BOX_HEIGHT)
+            (widget, 3)
         });
 
         let list = ListView::new(list_builder, rows.len())
@@ -387,7 +391,7 @@ impl StatefulWidget for DashboardEditorWidget {
         list.render(popup_block_area, buf, &mut state.list_state);
 
         if let Some(dropdown) = state.widget_dropdown.as_mut() {
-            PopupDropdownWidget::new(WIDGET_DROPDOWN_WIDTH).render(popup_block_area, buf, dropdown);
+            PopupDropdownWidget::new(30).render(popup_block_area, buf, dropdown);
         }
     }
 }
@@ -406,7 +410,7 @@ impl Widget for DashboardEditorRowWidget<'_> {
             Constraint::Length(1),
             Constraint::Fill(1),
             Constraint::Length(1),
-            Constraint::Length(HEIGHT_BLOCK_WIDTH),
+            Constraint::Length(6),
             Constraint::Length(2),
         ])
         .areas(area);
@@ -423,10 +427,10 @@ impl Widget for DashboardEditorRowWidget<'_> {
         row_number_block.render(row_number_area, buf);
 
         Line::from(
-            Span::from(format!("{}.", self.row_number)).style(if self.is_selected_row {
-                Style::new()
+            Span::from(format!(" {:02} ", self.row_number)).style(if self.is_selected_row {
+                Style::new().black().on_magenta()
             } else {
-                Style::new().dim()
+                Style::new().magenta()
             }),
         )
         .right_aligned()
@@ -454,7 +458,7 @@ impl Widget for DashboardEditorRowWidget<'_> {
                 .border_style(border_style);
 
             let cell_area = cell_areas[index];
-            let cell_inner = cell_block.inner(cell_area);
+            let cell_block_area = cell_block.inner(cell_area);
 
             cell_block.render(cell_area, buf);
 
@@ -468,22 +472,20 @@ impl Widget for DashboardEditorRowWidget<'_> {
             Line::from(cell.widget.to_string())
                 .centered()
                 .style(text_style)
-                .render(cell_inner, buf);
+                .render(cell_block_area, buf);
         }
 
-        let height_block = Block::new().padding(Padding::symmetric(1, 1));
-        let height_inner = height_block.inner(height_area);
+        let height_block = Block::new().padding(Padding::symmetric(0, 1));
+        let height_block_area = height_block.inner(height_area);
         height_block.render(height_area, buf);
 
         Line::from(
-            Span::from(format!("H{:02}", self.row.height))
-                .green()
-                .add_modifier(if self.is_selected_row {
-                    Modifier::BOLD
-                } else {
-                    Modifier::empty()
-                }),
+            Span::from(format!(" H:{:02} ", self.row.height)).style(if self.is_selected_row {
+                Style::new().black().on_green()
+            } else {
+                Style::new().green()
+            }),
         )
-        .render(height_inner, buf);
+        .render(height_block_area, buf);
     }
 }

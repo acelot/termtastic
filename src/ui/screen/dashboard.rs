@@ -88,7 +88,12 @@ impl Screen for Dashboard {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiEvent)) {
-        let rows: Vec<u16> = state.dashboard_layout.rows.iter().map(|r| r.height).collect();
+        let rows: Vec<u16> = state
+            .dashboard_layout
+            .rows
+            .iter()
+            .map(|r| r.height.clamp(MIN_ROW_HEIGHT, MAX_ROW_HEIGHT))
+            .collect();
 
         if rows.is_empty() {
             PlaceholderWidget::dark_gray("empty dashboard, press <e> to edit").render(area, frame.buffer_mut());
@@ -131,7 +136,15 @@ impl Screen for Dashboard {
                 }
             }
 
-            scroll_view.render(area, frame.buffer_mut(), &mut self.scroll_view_state);
+            let content_block = Block::new();
+            let mut content_block_area = content_block.inner(area);
+            content_block.render(area, frame.buffer_mut());
+
+            scroll_view.render(content_block_area, frame.buffer_mut(), &mut self.scroll_view_state);
+
+            if self.editor_state.is_some() {
+                dim_area(&mut content_block_area, frame.buffer_mut());
+            }
         }
 
         if let Some(editor_state) = self.editor_state.as_mut() {
@@ -145,6 +158,9 @@ fn render_widget(widget: DashboardWidget, state: &State, scroll_view: &mut Scrol
         DashboardWidget::Clock => scroll_view.render_widget(ClockWidget, area),
         DashboardWidget::DeviceMetricsGraph => {
             scroll_view.render_widget(DeviceMetricsGraphWidget::new(state.into()), area)
+        }
+        DashboardWidget::EnvironmentMetrics => {
+            scroll_view.render_widget(EnvironmentMetricsWidget::new(state.into()), area)
         }
         DashboardWidget::Empty => scroll_view.render_widget(
             PlaceholderWidget::new(Paragraph::new("<empty>").dark_gray().dim().centered()),

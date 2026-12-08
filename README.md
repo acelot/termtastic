@@ -95,7 +95,7 @@
 - Telemetry
 - Settings (all available sections, including module configs)
 - Connection manager with auto-discovery (TCP, BLE, serial)
-- Dashboard with widgets: node info, uptime, online nodes, clock, hops stat, role stat, HW stat, device metrics stat
+- Dashboard with widgets: node info, uptime, online nodes, clock, hops stat, role stat, HW stat, device metrics stat, environment metrics stat
 - Dashboard layout editor with configurable rows, heights, columns, and widgets
 - Logs screen
 - Indicators (battery, DB, traceroute, RX, online nodes)

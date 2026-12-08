@@ -56,13 +56,13 @@ impl<'a> Widget for NodeDistanceWidget<'a> {
         };
 
         let (distance_formatted, unit_line) = if distance < 1000.0 {
-            (format!("{:.0}", distance), Line::from("meters"))
+            (format!("{:.0}", distance), Line::from("m"))
         } else {
             (
                 format!("{:.0}", distance / 1000.0),
                 Line::from(vec![
-                    Span::from("kilometers"),
-                    Span::from(format!(" and {:.0} meters", distance % 1000.0)).dark_gray(),
+                    Span::from("km"),
+                    Span::from(format!(" {:.0} m", distance % 1000.0)).dark_gray(),
                 ]),
             )
         };

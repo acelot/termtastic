@@ -1972,13 +1972,15 @@ pub struct DashboardLayoutCell {
 pub enum DashboardWidget {
     #[strum(to_string = "Clock")]
     Clock,
-    #[strum(to_string = "Device Metrics")]
+    #[strum(to_string = "Device Metrics Graph")]
     DeviceMetricsGraph,
+    #[strum(to_string = "Environment Metrics")]
+    EnvironmentMetrics,
     #[strum(to_string = "Farthest Node")]
     FarthestNode,
-    #[strum(to_string = "Hardware")]
+    #[strum(to_string = "Hardware Distribution")]
     HardwareDistribution,
-    #[strum(to_string = "Hops")]
+    #[strum(to_string = "Hops Distribution")]
     HopsDistribution,
     #[strum(to_string = "My Node")]
     MyNode,
@@ -1986,7 +1988,7 @@ pub enum DashboardWidget {
     NearestNode,
     #[strum(to_string = "Online Nodes")]
     OnlineNodes,
-    #[strum(to_string = "Roles")]
+    #[strum(to_string = "Roles Distribution")]
     RoleDistribution,
     #[strum(to_string = "Uptime")]
     Uptime,

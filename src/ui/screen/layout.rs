@@ -176,14 +176,15 @@ impl<'a> Screen for Layout<'a> {
         ));
 
         let area = container.inner(frame.area());
+        let hotkeys_widget = HotkeysWidget::new(self.get_hotkeys(state));
 
         let [header_area, _, tabs_area, _, content_area, hotkeys_area] = RatatuiLayout::vertical([
-            Constraint::Length(1), // header
-            Constraint::Length(1), // gap
-            Constraint::Length(1), // tabs
-            Constraint::Length(1), // gap
-            Constraint::Fill(1),   // content
-            Constraint::Length(1), // hotkeys
+            Constraint::Length(1),                                  // header
+            Constraint::Length(1),                                  // gap
+            Constraint::Length(1),                                  // tabs
+            Constraint::Length(1),                                  // gap
+            Constraint::Fill(1),                                    // content
+            Constraint::Length(hotkeys_widget.height(area) as u16), // hotkeys
         ])
         .areas(area);
 
@@ -227,7 +228,7 @@ impl<'a> Screen for Layout<'a> {
         }
 
         // hotkeys
-        HotkeysWidget::new(&self.get_hotkeys(state)).render(hotkeys_area, frame.buffer_mut());
+        hotkeys_widget.render(hotkeys_area, frame.buffer_mut());
 
         // node info popup
         if let Some(node_key) = state.nodeinfo_key {

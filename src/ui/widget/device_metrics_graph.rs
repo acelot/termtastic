@@ -33,7 +33,7 @@ impl<'a> Widget for DeviceMetricsGraphWidget<'a> {
             .border_type(BorderType::Rounded)
             .border_style(Style::new().dark_gray())
             .padding(Padding::symmetric(1, 0))
-            .title_top(" device metrics ");
+            .title_top(" device metrics graph ");
 
         let block_area = block.inner(area);
         block.render(area, buf);
