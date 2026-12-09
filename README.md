@@ -102,8 +102,6 @@
 
 ## Not implemented features
 
-- [ ] Ignore node feature
-- [ ] Add node to favorites
 - [ ] Import configuration from a link
 - [ ] Set time from host
 

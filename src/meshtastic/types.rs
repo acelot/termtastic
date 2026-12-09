@@ -1,4 +1,4 @@
-use crate::types::FormId;
+use crate::types::{FormId, Node};
 use btleplug::api::BDAddr;
 use emojis::Emoji;
 use hostaddr::HostAddr;
@@ -197,6 +197,16 @@ pub enum MeshtasticEvent {
     NodeInfoBroadcastFailed(String),
     NodeRemoveAccepted,
     NodeRemoveFailed(String),
+    NodeFavoriteAccepted(u32),
+    NodeFavoriteFailed(String),
+    NodeUnfavoriteAccepted(u32),
+    NodeUnfavoriteFailed(String),
+    NodeIgnoreAccepted(u32),
+    NodeIgnoreFailed(String),
+    NodeUnignoreAccepted(u32),
+    NodeUnignoreFailed(String),
+    NodeToggleMutedAccepted(u32),
+    NodeToggleMutedFailed(String),
     TracerouteStarted,
     TracerouteFailed(String),
     RebootFailed,
@@ -263,6 +273,26 @@ pub enum CommandToMeshtastic {
         my_node_num: u32,
     },
     DeleteNode {
+        node_num: u32,
+        my_node_num: u32,
+    },
+    FavoriteNode {
+        node: Node,
+        my_node_num: u32,
+    },
+    UnfavoriteNode {
+        node_num: u32,
+        my_node_num: u32,
+    },
+    IgnoreNode {
+        node_num: u32,
+        my_node_num: u32,
+    },
+    UnignoreNode {
+        node_num: u32,
+        my_node_num: u32,
+    },
+    ToggleMutedNode {
         node_num: u32,
         my_node_num: u32,
     },

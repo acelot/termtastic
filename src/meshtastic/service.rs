@@ -522,6 +522,90 @@ impl MeshtasticService {
                     }
                 };
             }
+            CommandToMeshtastic::FavoriteNode { node, my_node_num } => {
+                match async {
+                    self.send_admin_message(
+                        my_node_num,
+                        admin_message::PayloadVariant::AddContact(protobufs::SharedContact {
+                            node_num: node.key,
+                            user: node.user.map(|n| n.into()),
+                            should_ignore: node.is_ignored,
+                            manually_verified: false,
+                        }),
+                    )
+                    .await?;
+
+                    sleep(Duration::from_millis(SAVE_CONFIG_DELAY_MILLIS)).await;
+
+                    self.send_admin_message(my_node_num, admin_message::PayloadVariant::SetFavoriteNode(node.key))
+                        .await?;
+
+                    Ok::<(), anyhow::Error>(())
+                }
+                .await
+                {
+                    Ok(_) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeFavoriteAccepted(node.key));
+                    }
+                    Err(e) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeFavoriteFailed(e.to_string()));
+                    }
+                }
+            }
+            CommandToMeshtastic::UnfavoriteNode { node_num, my_node_num } => {
+                match self
+                    .send_admin_message(my_node_num, admin_message::PayloadVariant::RemoveFavoriteNode(node_num))
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeUnfavoriteAccepted(node_num));
+                    }
+                    Err(e) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeUnfavoriteFailed(e.to_string()));
+                    }
+                };
+            }
+            CommandToMeshtastic::IgnoreNode { node_num, my_node_num } => {
+                match self
+                    .send_admin_message(my_node_num, admin_message::PayloadVariant::SetIgnoredNode(node_num))
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeIgnoreAccepted(node_num));
+                    }
+                    Err(e) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeIgnoreFailed(e.to_string()));
+                    }
+                };
+            }
+            CommandToMeshtastic::UnignoreNode { node_num, my_node_num } => {
+                match self
+                    .send_admin_message(my_node_num, admin_message::PayloadVariant::RemoveIgnoredNode(node_num))
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeUnignoreAccepted(node_num));
+                    }
+                    Err(e) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeUnignoreFailed(e.to_string()));
+                    }
+                };
+            }
+            CommandToMeshtastic::ToggleMutedNode { node_num, my_node_num } => {
+                match self
+                    .send_admin_message(my_node_num, admin_message::PayloadVariant::ToggleMutedNode(node_num))
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeToggleMutedAccepted(node_num));
+                    }
+                    Err(e) => {
+                        let _ = self
+                            .event_tx
+                            .send(MeshtasticEvent::NodeToggleMutedFailed(e.to_string()));
+                    }
+                };
+            }
             CommandToMeshtastic::RunTraceroute { node_num, my_node_num } => {
                 let mut packet_router = RetransmitPacketRouter {
                     my_node_num,

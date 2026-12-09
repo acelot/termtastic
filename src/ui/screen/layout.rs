@@ -45,9 +45,7 @@ impl<'a> Layout<'a> {
 impl<'a> Screen for Layout<'a> {
     fn get_hotkeys(&self, state: &State) -> Vec<Hotkey> {
         if let Some(node_key) = state.nodeinfo_key {
-            return self
-                .nodeinfo_widget_state
-                .get_hotkeys(state.my_node_key == Some(node_key));
+            return self.nodeinfo_widget_state.get_hotkeys((node_key, state).into());
         }
 
         match state.active_tab {
@@ -77,13 +75,16 @@ impl<'a> Screen for Layout<'a> {
                 .nodeinfo_widget_state
                 .handle_event((node_key, state).into(), event.clone())
             {
-                NodeInfoWidgetEvent::Consumed => UiAction::Consumed,
-                NodeInfoWidgetEvent::Unhandled => UiAction::Unhandled,
-                NodeInfoWidgetEvent::CloseRequested => UiAction::NodeInfoPopupClose,
-                NodeInfoWidgetEvent::CopyToClipboardRequested(s) => UiAction::ClipboardCopy(s),
-                NodeInfoWidgetEvent::DirectChatRequested(node_key) => UiAction::DirectChat { node_key },
-                NodeInfoWidgetEvent::NodeDeleteRequested => UiAction::NodeDelete { node_key },
-                NodeInfoWidgetEvent::TracerouteRequested => UiAction::Traceroute { node_key },
+                NodeInfoWidgetAction::Consumed => UiAction::Consumed,
+                NodeInfoWidgetAction::Unhandled => UiAction::Unhandled,
+                NodeInfoWidgetAction::Close => UiAction::NodeInfoPopupClose,
+                NodeInfoWidgetAction::ClipboardCopy(s) => UiAction::ClipboardCopy(s),
+                NodeInfoWidgetAction::DirectChat(node_key) => UiAction::DirectChat { node_key },
+                NodeInfoWidgetAction::NodeDelete => UiAction::NodeDelete { node_key },
+                NodeInfoWidgetAction::Traceroute => UiAction::Traceroute { node_key },
+                NodeInfoWidgetAction::NodeToggleFavorite => UiAction::NodeToggleFavorite { node_key },
+                NodeInfoWidgetAction::NodeToggleIgnored => UiAction::NodeToggleIgnored { node_key },
+                NodeInfoWidgetAction::NodeToggleMuted => UiAction::NodeToggleMuted { node_key },
             };
         }
 

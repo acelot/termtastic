@@ -86,7 +86,7 @@ impl Widget for ClockWidget {
         colon_widget.render(v1_h[2], buf);
         minute_widget.render(v1_h[3], buf);
 
-        Line::from(Span::from(now.strftime("%e %B %Y").to_string()).dark_gray())
+        Line::from(Span::from(now.strftime("%d %B %Y").to_string()).dark_gray())
             .centered()
             .render(v[3], buf);
     }

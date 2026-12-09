@@ -122,6 +122,48 @@ impl NodesService {
                         my_node_num,
                     });
                 }
+                UiAction::NodeToggleFavorite { node_key } => {
+                    let my_node_num = state.my_node_key.expect("should be Some");
+
+                    if let Some(node) = state.nodes.get(&node_key) {
+                        if node.is_favorite {
+                            let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::UnfavoriteNode {
+                                node_num: node_key,
+                                my_node_num,
+                            });
+                        } else {
+                            let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::FavoriteNode {
+                                node: node.clone(),
+                                my_node_num,
+                            });
+                        }
+                    }
+                }
+                UiAction::NodeToggleIgnored { node_key } => {
+                    let my_node_num = state.my_node_key.expect("should be Some");
+
+                    if let Some(node) = state.nodes.get(&node_key) {
+                        if node.is_ignored {
+                            let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::UnignoreNode {
+                                node_num: node_key,
+                                my_node_num,
+                            });
+                        } else {
+                            let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::IgnoreNode {
+                                node_num: node_key,
+                                my_node_num,
+                            });
+                        }
+                    }
+                }
+                UiAction::NodeToggleMuted { node_key } => {
+                    let my_node_num = state.my_node_key.expect("should be Some");
+
+                    let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::ToggleMutedNode {
+                        node_num: node_key,
+                        my_node_num,
+                    });
+                }
                 _ => {}
             },
             Err(broadcast::error::RecvError::Lagged(n)) => {
@@ -159,6 +201,88 @@ impl NodesService {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::error("node remove failed")));
+                }
+                MeshtasticEvent::NodeFavoriteAccepted(node_key) => {
+                    let _ = self.state_action_tx.send(StateAction::NodeFavorite { node_key });
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success("node marked as favorite")));
+                }
+                MeshtasticEvent::NodeFavoriteFailed(e) => {
+                    tracing::error!("node favorite failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("node favorite failed")));
+                }
+                MeshtasticEvent::NodeUnfavoriteAccepted(node_key) => {
+                    let _ = self.state_action_tx.send(StateAction::NodeUnfavorite { node_key });
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success("node removed from favorite")));
+                }
+                MeshtasticEvent::NodeUnfavoriteFailed(e) => {
+                    tracing::error!("node unfavorite failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("node unfavorite failed")));
+                }
+                MeshtasticEvent::NodeIgnoreAccepted(node_key) => {
+                    let _ = self.state_action_tx.send(StateAction::NodeIgnore { node_key });
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success("node ignored")));
+                }
+                MeshtasticEvent::NodeIgnoreFailed(e) => {
+                    tracing::error!("node ignore failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("node ignore failed")));
+                }
+                MeshtasticEvent::NodeUnignoreAccepted(node_key) => {
+                    let _ = self.state_action_tx.send(StateAction::NodeUnignore { node_key });
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success("node removed from ignore")));
+                }
+                MeshtasticEvent::NodeUnignoreFailed(e) => {
+                    tracing::error!("node unignore failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("node unignore failed")));
+                }
+                MeshtasticEvent::NodeToggleMutedAccepted(node_key) => {
+                    let _ = self.state_action_tx.send(StateAction::NodeToggleMuted { node_key });
+
+                    let is_muted = self
+                        .state_rx
+                        .borrow()
+                        .nodes
+                        .get(&node_key)
+                        .map(|n| n.is_muted)
+                        .unwrap_or_default();
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success(if is_muted {
+                            "node unmuted"
+                        } else {
+                            "node muted"
+                        })));
+                }
+                MeshtasticEvent::NodeToggleMutedFailed(e) => {
+                    tracing::error!("node toggle muted failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("node toggle muted failed")));
                 }
                 _ => {}
             },
@@ -237,17 +361,15 @@ impl NodesService {
                         }
                     };
                 }
-                DecodedMeshPacketApp::AdminApp(admin_message) => {
-                    match admin_message.payload_variant {
-                        Some(admin_message::PayloadVariant::SetOwner(user)) => {
-                            let _ = self.state_action_tx.send(StateAction::NodeOwnerSet((&user).into()));
-                        }
-                        Some(admin_message::PayloadVariant::RemoveByNodenum(node_key)) => {
-                            let _ = self.state_action_tx.send(StateAction::NodeDelete { node_key });
-                        }
-                        _ => {}
-                    };
-                }
+                DecodedMeshPacketApp::AdminApp(admin_message) => match admin_message.payload_variant {
+                    Some(admin_message::PayloadVariant::SetOwner(user)) => {
+                        let _ = self.state_action_tx.send(StateAction::NodeOwnerSet((&user).into()));
+                    }
+                    Some(admin_message::PayloadVariant::RemoveByNodenum(node_key)) => {
+                        let _ = self.state_action_tx.send(StateAction::NodeDelete { node_key });
+                    }
+                    _ => {}
+                },
                 DecodedMeshPacketApp::TelemetryApp(protobufs::Telemetry {
                     time,
                     variant: Some(telemetry_variant),

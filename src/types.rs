@@ -103,6 +103,15 @@ pub enum UiAction {
     NodeDelete {
         node_key: u32,
     },
+    NodeToggleFavorite {
+        node_key: u32,
+    },
+    NodeToggleIgnored {
+        node_key: u32,
+    },
+    NodeToggleMuted {
+        node_key: u32,
+    },
     NodeInfoBroadcast,
     NodeInfoPopupClose,
     NodeInfoPopupOpen {
@@ -486,6 +495,23 @@ impl From<&meshtastic::protobufs::User> for NodeUser {
             public_key: value.public_key.clone(),
             is_licensed: value.is_licensed,
             is_unmessagable: value.is_unmessagable,
+        }
+    }
+}
+
+impl From<&NodeUser> for meshtastic::protobufs::User {
+    fn from(value: &NodeUser) -> Self {
+        Self {
+            id: value.id.clone(),
+            short_name: value.short_name.clone(),
+            long_name: value.long_name.clone(),
+            role: value.role,
+            hw_model: value.hw_model,
+            public_key: value.public_key.clone(),
+            is_licensed: value.is_licensed,
+            is_unmessagable: value.is_unmessagable,
+            #[allow(deprecated)]
+            macaddr: Vec::new(),
         }
     }
 }

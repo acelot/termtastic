@@ -5,7 +5,7 @@ use ratatui::{
 
 use crate::{
     types::Node,
-    ui::helpers::{hops_to_spans, last_heard_to_spans, short_name_to_span},
+    ui::helpers::{hops_to_spans, last_heard_to_spans, node_labels, short_name_to_span},
 };
 
 pub struct NodeWidget<'a> {
@@ -59,11 +59,17 @@ impl<'a> Widget for NodeWidget<'a> {
             Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1), Constraint::Fill(1)]).areas(second_row_area);
 
         // first line
-        Line::from(vec![
-            short_name_to_span(self.node, self.is_my_node),
-            Span::from(" "),
-            Span::from(self.node.long_name()),
-        ])
+        Line::from(
+            [
+                Some(short_name_to_span(self.node, self.is_my_node)),
+                Some(Span::from(" ")),
+                Some(Span::from(self.node.long_name())),
+            ]
+            .into_iter()
+            .flatten()
+            .chain(node_labels(self.node))
+            .collect::<Vec<Span<'_>>>(),
+        )
         .render(node_name_area, buf);
 
         Line::from(hops_to_spans(self.node, self.is_my_node)).render(hops_area, buf);

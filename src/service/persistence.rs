@@ -157,6 +157,11 @@ impl PersistenceService {
             StateAction::NodeInit(Node { key, .. })
             | StateAction::NodeUpdate(Node { key, .. })
             | StateAction::NodeUpdateLastHeard { node_key: key, .. }
+            | StateAction::NodeFavorite { node_key: key }
+            | StateAction::NodeUnfavorite { node_key: key }
+            | StateAction::NodeIgnore { node_key: key }
+            | StateAction::NodeUnignore { node_key: key }
+            | StateAction::NodeToggleMuted { node_key: key }
                 if is_db_loaded =>
             {
                 let Some(repository) = &self.repository else {

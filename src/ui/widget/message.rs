@@ -1,3 +1,4 @@
+use itertools::Itertools;
 use ratatui::{
     layout::*,
     prelude::*,
@@ -11,8 +12,8 @@ use crate::{
     state::State,
     types::{Message, Node, UNKNOWN_NODE},
     ui::helpers::{
-        StringExt, delivery_state_to_span, hops_to_spans, humanize_datetime, reactions_to_line, short_name_to_span,
-        to_local,
+        StringExt, delivery_state_to_span, hops_to_spans, humanize_datetime, node_labels, reactions_to_line,
+        short_name_to_span, to_local,
     },
 };
 
@@ -124,11 +125,16 @@ impl<'a> Widget for MessageWidget<'a> {
             ])
             .render(v0_h[0], buf);
         } else {
-            Line::from(vec![
-                short_name_to_span(self.data.node, self.data.is_my_node),
-                " ".to_span(),
-                self.data.node.long_name().to_span().bold(),
-            ])
+            Line::from(
+                [
+                    short_name_to_span(self.data.node, self.data.is_my_node),
+                    " ".to_span(),
+                    self.data.node.long_name().to_span().bold(),
+                ]
+                .into_iter()
+                .chain(node_labels(self.data.node))
+                .collect_vec(),
+            )
             .render(v0_h[0], buf);
         }
 

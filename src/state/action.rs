@@ -120,6 +120,21 @@ pub enum StateAction {
     NodeDelete {
         node_key: u32,
     },
+    NodeFavorite {
+        node_key: u32,
+    },
+    NodeUnfavorite {
+        node_key: u32,
+    },
+    NodeIgnore {
+        node_key: u32,
+    },
+    NodeUnignore {
+        node_key: u32,
+    },
+    NodeToggleMuted {
+        node_key: u32,
+    },
     NodeOwnerSet(NodeUser),
     NodeLastTelemetrySet(Box<NodeTelemetry>),
     NodeLastPositionSet(NodePosition),

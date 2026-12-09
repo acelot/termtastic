@@ -2,7 +2,7 @@ use ratatui::{prelude::*, widgets::Block};
 
 use crate::{
     types::Node,
-    ui::helpers::{hops_to_spans, last_heard_to_spans, short_name_to_span},
+    ui::helpers::{hops_to_spans, last_heard_to_spans, node_labels, short_name_to_span},
 };
 
 pub struct CompactNodeWidget<'a> {
@@ -68,11 +68,17 @@ impl<'a> Widget for CompactNodeWidget<'a> {
         ])
         .areas(block_area);
 
-        Line::from(vec![
-            short_name_to_span(self.node, self.is_my_node),
-            Span::from(" "),
-            Span::from(self.node.long_name()),
-        ])
+        Line::from(
+            [
+                Some(short_name_to_span(self.node, self.is_my_node)),
+                Some(Span::from(" ")),
+                Some(Span::from(self.node.long_name())),
+            ]
+            .into_iter()
+            .flatten()
+            .chain(node_labels(self.node))
+            .collect::<Vec<Span<'_>>>(),
+        )
         .render(node_name_area, buf);
 
         Line::from(vec![Span::from(self.node.hw_model()).magenta()]).render(hw_area, buf);

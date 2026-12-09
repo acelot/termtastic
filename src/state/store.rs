@@ -618,6 +618,56 @@ impl Store {
 
                 true
             }),
+            StateAction::NodeFavorite { node_key } => self.state_tx.send_if_modified(|state| {
+                let Some(node) = state.nodes.get_mut(&node_key) else {
+                    return false;
+                };
+
+                node.is_favorite = true;
+                update_nodes_view(state);
+
+                true
+            }),
+            StateAction::NodeUnfavorite { node_key } => self.state_tx.send_if_modified(|state| {
+                let Some(node) = state.nodes.get_mut(&node_key) else {
+                    return false;
+                };
+
+                node.is_favorite = false;
+                update_nodes_view(state);
+
+                true
+            }),
+            StateAction::NodeIgnore { node_key } => self.state_tx.send_if_modified(|state| {
+                let Some(node) = state.nodes.get_mut(&node_key) else {
+                    return false;
+                };
+
+                node.is_ignored = true;
+                update_nodes_view(state);
+
+                true
+            }),
+            StateAction::NodeUnignore { node_key } => self.state_tx.send_if_modified(|state| {
+                let Some(node) = state.nodes.get_mut(&node_key) else {
+                    return false;
+                };
+
+                node.is_ignored = false;
+                update_nodes_view(state);
+
+                true
+            }),
+            StateAction::NodeToggleMuted { node_key } => self.state_tx.send_if_modified(|state| {
+                let Some(node) = state.nodes.get_mut(&node_key) else {
+                    return false;
+                };
+
+                node.is_muted = !node.is_muted;
+                update_nodes_view(state);
+
+                true
+            }),
             StateAction::NodeOwnerSet(user) => self.state_tx.send_if_modified(|state| {
                 let Some(my_node_key) = state.my_node_key else {
                     tracing::warn!("node owner not set: my node key is unknown");

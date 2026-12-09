@@ -356,7 +356,7 @@ pub fn humanize_datetime(datetime: Zoned) -> String {
     let format = if datetime.date() == now.date() {
         "%H:%M:%S"
     } else if datetime.year() == now.year() {
-        "%e %b %H:%M"
+        "%d %b %H:%M"
     } else {
         "%d.%m.%Y %H:%M"
     };
@@ -396,7 +396,7 @@ pub fn humanize_time_delta<'a>(delta: SignedDuration) -> Vec<Span<'a>> {
                 .strftime(if now.year() != datetime.year() {
                     "%d.%m.%Y"
                 } else {
-                    "%e %b"
+                    "%d %b"
                 })
                 .to_string(),
         )
@@ -456,6 +456,8 @@ pub fn short_name_to_span(node: &Node, my: bool) -> Span<'_> {
             Style::new().on_yellow()
         } else if node.id() == "?" {
             Style::new().on_red()
+        } else if node.is_ignored || node.is_muted {
+            Style::new().black().on_dark_gray()
         } else {
             Style::new().on_green()
         })
@@ -468,9 +470,22 @@ pub fn short_name_to_span_compact(node: &Node, my: bool) -> Span<'_> {
         Color::Yellow
     } else if node.id() == "?" {
         Color::Red
+    } else if node.is_ignored || node.is_muted {
+        Color::DarkGray
     } else {
         Color::Green
     })
+}
+
+pub fn node_labels(node: &Node) -> Vec<Span<'_>> {
+    [
+        node.is_favorite.then_some(Span::from(" ⭐")),
+        node.is_ignored.then_some(Span::from(" IGN").dim()),
+        node.is_muted.then_some(Span::from(" MUT").dim()),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 pub fn last_heard_to_spans(node: &Node, my: bool) -> Vec<Span<'_>> {
