@@ -105,7 +105,7 @@ impl<'a> Screen for Connection<'a> {
         .collect()
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         if let Some(removing_device) = self.removing_device.as_ref() {
             match event {
                 Event::Key(KeyEvent {
@@ -115,8 +115,10 @@ impl<'a> Screen for Connection<'a> {
                     ..
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => {
-                        emit(UiEvent::DeviceRemoveRequested(removing_device.clone()));
+                        let action = UiAction::DeviceRemove(removing_device.clone());
                         self.removing_device = None;
+
+                        return action;
                     }
                     KeyCode::Esc => {
                         self.removing_device = None;
@@ -126,7 +128,7 @@ impl<'a> Screen for Connection<'a> {
                 _ => {}
             }
 
-            return true;
+            return UiAction::Consumed;
         }
 
         if self.is_discovery_popup_visible {
@@ -134,7 +136,7 @@ impl<'a> Screen for Connection<'a> {
                 .discovery_list_state
                 .handle_navigation_events(event, Some(state.devices_discovered.len()))
             {
-                return true;
+                return UiAction::Consumed;
             }
 
             match event {
@@ -145,28 +147,26 @@ impl<'a> Screen for Connection<'a> {
                     ..
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => {
-                        if let Some(device) = self
+                        let ui_action = self
                             .discovery_list_state
                             .selected
                             .and_then(|i| state.devices_discovered.iter().nth(i))
-                        {
-                            emit(UiEvent::DeviceSubmitted(device.clone()));
-                        }
+                            .map(|device| UiAction::DeviceSubmit(device.clone()));
 
                         self.is_discovery_popup_visible = false;
 
-                        return true;
+                        return ui_action.unwrap_or(UiAction::Consumed);
                     }
                     KeyCode::Esc => {
                         self.is_discovery_popup_visible = false;
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 _ => {}
             }
 
-            return false;
+            return UiAction::Unhandled;
         }
 
         if self.is_tcp_form_visible {
@@ -179,27 +179,34 @@ impl<'a> Screen for Connection<'a> {
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => match self.popup_input_state.get_value().parse::<HostAddr<String>>() {
                         Ok(address) => {
-                            emit(UiEvent::DeviceSubmitted(Device::Tcp { address, name: None }));
                             self.is_tcp_form_visible = false;
+
+                            return UiAction::DeviceSubmit(Device::Tcp { address, name: None });
                         }
                         Err(e) => {
                             self.popup_input_state.set_error(format!("invalid address: {:?}", e));
+
+                            return UiAction::Consumed;
                         }
                     },
                     KeyCode::Esc => {
                         self.is_tcp_form_visible = false;
+
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 Event::Paste(text) => {
                     self.popup_input_state.insert_str(text);
+
+                    return UiAction::Consumed;
                 }
                 _ => {}
             }
 
             let _ = self.popup_input_state.handle_event(event.clone());
 
-            return true;
+            return UiAction::Consumed;
         }
 
         if let Some(device) = self.renaming_device.as_ref() {
@@ -215,31 +222,37 @@ impl<'a> Screen for Connection<'a> {
 
                         if value.len() > 32 {
                             self.popup_input_state.set_error("max length is 32");
-                            return true;
+                            return UiAction::Consumed;
                         }
 
-                        if value.is_empty() {
-                            emit(UiEvent::DeviceSubmitted(device.without_name()));
+                        let ui_action = UiAction::DeviceSubmit(if value.is_empty() {
+                            device.without_name()
                         } else {
-                            emit(UiEvent::DeviceSubmitted(device.with_name(value.to_owned())));
-                        }
+                            device.with_name(value.to_owned())
+                        });
 
                         self.renaming_device = None;
+
+                        return ui_action;
                     }
                     KeyCode::Esc => {
                         self.renaming_device = None;
+
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 Event::Paste(text) => {
                     self.popup_input_state.insert_str(text);
+
+                    return UiAction::Consumed;
                 }
                 _ => {}
             }
 
             let _ = self.popup_input_state.handle_event(event.clone());
 
-            return true;
+            return UiAction::Consumed;
         }
 
         if state.active_device.is_some() {
@@ -251,25 +264,24 @@ impl<'a> Screen for Connection<'a> {
                     ..
                 }) => match code {
                     KeyCode::Esc if modifiers.is_empty() => {
-                        emit(UiEvent::DisconnectionRequested);
-                        return true;
+                        return UiAction::Disconnect;
                     }
                     KeyCode::Tab | KeyCode::BackTab => {
-                        return false;
+                        return UiAction::Unhandled;
                     }
                     _ => {}
                 },
                 _ => {}
             }
 
-            return false;
+            return UiAction::Unhandled;
         }
 
         if self
             .list_state
             .handle_navigation_events(event, Some(state.devices.len()))
         {
-            return true;
+            return UiAction::Consumed;
         }
 
         match event {
@@ -281,9 +293,8 @@ impl<'a> Screen for Connection<'a> {
             }) => match code {
                 KeyCode::Char('d') if modifiers.is_empty() => {
                     self.is_discovery_popup_visible = true;
-                    emit(UiEvent::DeviceRediscoverRequested);
 
-                    return true;
+                    return UiAction::DeviceRediscover;
                 }
                 KeyCode::Char('t') if modifiers.is_empty() => {
                     self.popup_input_state.set_title(Some(" new TCP device "));
@@ -292,7 +303,7 @@ impl<'a> Screen for Connection<'a> {
 
                     self.is_tcp_form_visible = true;
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Char('r') if modifiers.is_empty() => {
                     if let Some(device) = self.list_state.selected.and_then(|i| state.devices.iter().nth(i)) {
@@ -303,29 +314,32 @@ impl<'a> Screen for Connection<'a> {
 
                         self.renaming_device = Some(device.clone());
                     }
-                    return true;
+
+                    return UiAction::Consumed;
                 }
                 KeyCode::Enter if modifiers.is_empty() => {
                     if let Some(device) = self.list_state.selected.and_then(|i| state.devices.iter().nth(i)) {
-                        emit(UiEvent::DeviceSelected(device.clone()))
+                        return UiAction::DeviceSelect(device.clone());
                     }
-                    return true;
+
+                    return UiAction::Consumed;
                 }
                 KeyCode::Delete | KeyCode::Backspace if modifiers.is_empty() => {
                     if let Some(device) = self.list_state.selected.and_then(|i| state.devices.iter().nth(i)) {
                         self.removing_device = Some(device.clone());
                     }
-                    return true;
+
+                    return UiAction::Consumed;
                 }
                 _ => {}
             },
             _ => {}
         }
 
-        false
+        UiAction::Unhandled
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
         self.list_state.fix_selection(state.devices.len());
 
         if let Some(active) = &state.active_device {

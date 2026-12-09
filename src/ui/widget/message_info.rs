@@ -25,7 +25,7 @@ pub struct MessageInfoWidgetState {
 }
 
 impl MessageInfoWidgetState {
-    pub fn handle_event(&mut self, event: Event, emit: &mut impl FnMut(MessageInfoWidgetEvent)) -> bool {
+    pub fn handle_event(&mut self, event: Event) -> MessageInfoWidgetEvent {
         match event {
             Event::Key(KeyEvent {
                 code,
@@ -35,38 +35,38 @@ impl MessageInfoWidgetState {
             }) => match code {
                 KeyCode::Up if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_up();
-                    return true;
+                    return MessageInfoWidgetEvent::Consumed;
                 }
                 KeyCode::Down if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_down();
-                    return true;
+                    return MessageInfoWidgetEvent::Consumed;
                 }
                 KeyCode::Esc if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_to_top();
-                    emit(MessageInfoWidgetEvent::CloseRequested);
-                    return true;
+
+                    return MessageInfoWidgetEvent::CloseRequested;
                 }
                 KeyCode::Tab | KeyCode::BackTab | KeyCode::Esc | KeyCode::F(12) => {
                     // capture these events to prevent handling
-                    return false;
+                    return MessageInfoWidgetEvent::Unhandled;
                 }
                 _ => {}
             },
             Event::Mouse(MouseEvent { kind, .. }) => match kind {
                 MouseEventKind::ScrollUp => {
                     self.scroll_view_state.scroll_up();
-                    return true;
+                    return MessageInfoWidgetEvent::Consumed;
                 }
                 MouseEventKind::ScrollDown => {
                     self.scroll_view_state.scroll_down();
-                    return true;
+                    return MessageInfoWidgetEvent::Consumed;
                 }
                 _ => {}
             },
             _ => {}
         }
 
-        true
+        MessageInfoWidgetEvent::Consumed
     }
 }
 
@@ -375,6 +375,8 @@ impl<'a> Widget for ReactionWidget<'a> {
 
 pub enum MessageInfoWidgetEvent {
     CloseRequested,
+    Consumed,
+    Unhandled,
 }
 
 struct ReactionItem<'a> {

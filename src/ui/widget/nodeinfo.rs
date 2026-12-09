@@ -73,6 +73,8 @@ pub enum NodeInfoWidgetEvent {
     DirectChatRequested(u32),
     NodeDeleteRequested,
     TracerouteRequested,
+    Consumed,
+    Unhandled,
 }
 
 #[derive(Debug, Clone)]
@@ -133,12 +135,7 @@ pub struct NodeInfoWidgetState {
 }
 
 impl NodeInfoWidgetState {
-    pub fn handle_event(
-        &mut self,
-        context: NodeInfoContext,
-        event: Event,
-        emit: &mut impl FnMut(NodeInfoWidgetEvent),
-    ) -> bool {
+    pub fn handle_event(&mut self, context: NodeInfoContext, event: Event) -> NodeInfoWidgetEvent {
         if self.is_delete_node_popup_visible {
             match event {
                 Event::Key(KeyEvent {
@@ -148,8 +145,9 @@ impl NodeInfoWidgetState {
                     ..
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => {
-                        emit(NodeInfoWidgetEvent::NodeDeleteRequested);
                         self.is_delete_node_popup_visible = false;
+
+                        return NodeInfoWidgetEvent::NodeDeleteRequested;
                     }
                     KeyCode::Esc => {
                         self.is_delete_node_popup_visible = false;
@@ -159,26 +157,26 @@ impl NodeInfoWidgetState {
                 _ => {}
             }
 
-            return true;
+            return NodeInfoWidgetEvent::Consumed;
         }
 
         if self.active_tab == NodeInfoTab::Traceroutes
             && self.traceroute_popup.is_none()
             && self.traceroute_list_state.handle_navigation_events(&event, None)
         {
-            return true;
+            return NodeInfoWidgetEvent::Consumed;
         }
 
         if self.active_tab == NodeInfoTab::Telemetry && self.telemetry_list_state.handle_navigation_events(&event, None)
         {
-            return true;
+            return NodeInfoWidgetEvent::Consumed;
         }
 
         if self.active_tab == NodeInfoTab::Position
             && self.position_popup.is_none()
             && self.position_list_state.handle_navigation_events(&event, None)
         {
-            return true;
+            return NodeInfoWidgetEvent::Consumed;
         }
 
         match event {
@@ -190,27 +188,23 @@ impl NodeInfoWidgetState {
             }) => match (self.active_tab, code) {
                 (_, KeyCode::Tab) if modifiers.is_empty() => {
                     self.active_tab = self.active_tab.next();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (_, KeyCode::BackTab) => {
                     self.active_tab = self.active_tab.prev();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Info, KeyCode::F(2)) if modifiers.is_empty() => {
-                    emit(NodeInfoWidgetEvent::DirectChatRequested(context.node_key));
-                    return true;
+                    return NodeInfoWidgetEvent::DirectChatRequested(context.node_key);
                 }
                 (NodeInfoTab::Info, KeyCode::Char('с')) if modifiers.is_empty() => {
                     if let Some(user) = context.nodes.get(&context.node_key).and_then(|n| n.user.as_ref()) {
-                        emit(NodeInfoWidgetEvent::CopyToClipboardRequested(
-                            user.public_key.base64_encode(),
-                        ));
-                        return true;
+                        return NodeInfoWidgetEvent::CopyToClipboardRequested(user.public_key.base64_encode());
                     }
                 }
                 (NodeInfoTab::Info, KeyCode::Delete | KeyCode::Backspace) if modifiers.is_empty() => {
                     self.is_delete_node_popup_visible = true;
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Traceroutes, KeyCode::Enter) if modifiers.is_empty() => {
                     if let Some(traceroute) = self
@@ -222,17 +216,17 @@ impl NodeInfoWidgetState {
                         self.traceroute_popup_state.scroll_to_top();
                     }
 
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Traceroutes, KeyCode::Up) if modifiers.is_empty() && self.traceroute_popup.is_some() => {
                     self.traceroute_popup_state.scroll_up();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Traceroutes, KeyCode::Down)
                     if modifiers.is_empty() && self.traceroute_popup.is_some() =>
                 {
                     self.traceroute_popup_state.scroll_down();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Traceroutes, KeyCode::Char('c'))
                     if modifiers.is_empty()
@@ -243,20 +237,17 @@ impl NodeInfoWidgetState {
                         .iter()
                         .find(|t| t.message_id == message_id && t.state == TracerouteState::Finished)
                     {
-                        emit(NodeInfoWidgetEvent::CopyToClipboardRequested(traceroute_to_text(
-                            traceroute, &context,
-                        )));
+                        return NodeInfoWidgetEvent::CopyToClipboardRequested(traceroute_to_text(traceroute, &context));
                     }
 
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Traceroutes, KeyCode::Esc) if modifiers.is_empty() && self.traceroute_popup.is_some() => {
                     self.traceroute_popup = None;
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Traceroutes, KeyCode::Char('r')) if modifiers.is_empty() => {
-                    emit(NodeInfoWidgetEvent::TracerouteRequested);
-                    return true;
+                    return NodeInfoWidgetEvent::TracerouteRequested;
                 }
                 (NodeInfoTab::Position, KeyCode::Enter) if modifiers.is_empty() => {
                     if let Some(item) = self.position_list_state.selected.and_then(|i| context.position.get(i)) {
@@ -264,36 +255,34 @@ impl NodeInfoWidgetState {
                         self.position_popup_state.scroll_to_top();
                     }
 
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Position, KeyCode::Up) if modifiers.is_empty() && self.position_popup.is_some() => {
                     self.position_popup_state.scroll_up();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Position, KeyCode::Down) if modifiers.is_empty() && self.position_popup.is_some() => {
                     self.position_popup_state.scroll_down();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Position, KeyCode::Esc) if modifiers.is_empty() && self.position_popup.is_some() => {
                     self.position_popup = None;
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 (NodeInfoTab::Position, KeyCode::Char('c'))
                     if modifiers.is_empty() && self.position_popup.is_none() =>
                 {
                     if let Some(item) = self.position_list_state.selected.and_then(|i| context.position.get(i)) {
-                        emit(NodeInfoWidgetEvent::CopyToClipboardRequested(item.coordinates_as_str()));
-                        return true;
+                        return NodeInfoWidgetEvent::CopyToClipboardRequested(item.coordinates_as_str());
                     }
                 }
                 (NodeInfoTab::Position, KeyCode::Char('c'))
                     if modifiers.is_empty() && self.position_popup.is_some() =>
                 {
                     if let Some(item) = self.position_popup.as_ref() {
-                        emit(NodeInfoWidgetEvent::CopyToClipboardRequested(
+                        return NodeInfoWidgetEvent::CopyToClipboardRequested(
                             serde_json::to_string_pretty(item).unwrap_or("serialize failed".to_owned()),
-                        ));
-                        return true;
+                        );
                     }
                 }
                 (NodeInfoTab::Telemetry, KeyCode::Char('c')) if modifiers.is_empty() => {
@@ -304,20 +293,19 @@ impl NodeInfoWidgetState {
                     {
                         match item {
                             TelemetryItem::Group { json, .. } => {
-                                emit(NodeInfoWidgetEvent::CopyToClipboardRequested(json.to_owned()));
+                                return NodeInfoWidgetEvent::CopyToClipboardRequested(json.to_owned());
                             }
                             TelemetryItem::Item { value: Some(v), .. } => {
-                                emit(NodeInfoWidgetEvent::CopyToClipboardRequested(v.to_owned()));
+                                return NodeInfoWidgetEvent::CopyToClipboardRequested(v.to_owned());
                             }
                             _ => {}
-                        };
+                        }
 
-                        return true;
+                        return NodeInfoWidgetEvent::Consumed;
                     }
                 }
                 (_, KeyCode::Esc) if modifiers.is_empty() => {
-                    emit(NodeInfoWidgetEvent::CloseRequested);
-                    return true;
+                    return NodeInfoWidgetEvent::CloseRequested;
                 }
                 _ => {}
             },
@@ -326,32 +314,32 @@ impl NodeInfoWidgetState {
                     if self.active_tab == NodeInfoTab::Traceroutes && self.traceroute_popup.is_some() =>
                 {
                     self.traceroute_popup_state.scroll_up();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 MouseEventKind::ScrollDown
                     if self.active_tab == NodeInfoTab::Traceroutes && self.traceroute_popup.is_some() =>
                 {
                     self.traceroute_popup_state.scroll_down();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 MouseEventKind::ScrollUp
                     if self.active_tab == NodeInfoTab::Position && self.position_popup.is_some() =>
                 {
                     self.position_popup_state.scroll_up();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 MouseEventKind::ScrollDown
                     if self.active_tab == NodeInfoTab::Position && self.position_popup.is_some() =>
                 {
                     self.position_popup_state.scroll_down();
-                    return true;
+                    return NodeInfoWidgetEvent::Consumed;
                 }
                 _ => {}
             },
             _ => {}
         }
 
-        false
+        NodeInfoWidgetEvent::Unhandled
     }
 
     pub fn get_hotkeys(&self, is_my_node: bool) -> Vec<Hotkey> {
@@ -359,6 +347,8 @@ impl NodeInfoWidgetState {
             NodeInfoTab::Info => vec![
                 (!is_my_node).then_some(Hotkey::new("F2", "direct")),
                 Some(Hotkey::new("c", "copy public key")),
+                (!is_my_node).then_some(Hotkey::new("f", "favorite")),
+                (!is_my_node).then_some(Hotkey::new("i", "ignore")),
                 (!is_my_node).then_some(Hotkey::new("delete", "remove")),
                 Some(Hotkey::new("esc", "close")),
             ]

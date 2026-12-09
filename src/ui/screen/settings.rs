@@ -109,9 +109,9 @@ impl<'a> Settings<'a> {
         }
     }
 
-    fn handle_form_item_edit(&mut self, form_item: &'static FormItem, value: &FormValue, emit: &impl Fn(UiEvent)) {
+    fn handle_form_item_edit(&mut self, form_item: &'static FormItem, value: &FormValue) -> UiAction {
         match &form_item.kind {
-            FormItemKind::ReadOnly => {}
+            FormItemKind::ReadOnly => UiAction::Consumed,
             FormItemKind::InputOfString
             | FormItemKind::InputOfInt32
             | FormItemKind::InputOfUnsignedInt32
@@ -125,11 +125,15 @@ impl<'a> Settings<'a> {
                     None,
                     form_item.default_format(value),
                 ));
+
+                UiAction::Consumed
             }
             FormItemKind::Enum(variants) => {
                 self.active_form_item = Some(form_item);
                 self.popup_dropdown_state =
                     Some(PopupDropdownState::new(form_item.title, variants, Some(value.clone())));
+
+                UiAction::Consumed
             }
             FormItemKind::BitMask(variants) => {
                 self.active_form_item = Some(form_item);
@@ -138,26 +142,22 @@ impl<'a> Settings<'a> {
                     variants,
                     value.as_u32(),
                 ));
+
+                UiAction::Consumed
             }
-            FormItemKind::Switch => {
-                emit(UiEvent::SettingsFormItemSubmitted(
-                    form_item,
-                    match value {
-                        FormValue::Bool(v) => FormValue::Bool(!v),
-                        FormValue::Option(Some(b)) if let FormValue::Bool(v) = **b => {
-                            FormValue::Option(Some(Box::new(FormValue::Bool(!v))))
-                        }
-                        FormValue::Option(None) => FormValue::Option(Some(Box::new(FormValue::Bool(true)))),
-                        _ => unreachable!(),
-                    },
-                ));
-            }
-            FormItemKind::Button(handler) => {
-                emit(UiEvent::SettingsFormItemSubmitted(form_item, handler(value)));
-            }
-            FormItemKind::Action(event) => {
-                emit(event.clone());
-            }
+            FormItemKind::Switch => UiAction::SettingsSubmitFormItem(
+                form_item,
+                match value {
+                    FormValue::Bool(v) => FormValue::Bool(!v),
+                    FormValue::Option(Some(b)) if let FormValue::Bool(v) = **b => {
+                        FormValue::Option(Some(Box::new(FormValue::Bool(!v))))
+                    }
+                    FormValue::Option(None) => FormValue::Option(Some(Box::new(FormValue::Bool(true)))),
+                    _ => unreachable!(),
+                },
+            ),
+            FormItemKind::Button(handler) => UiAction::SettingsSubmitFormItem(form_item, handler(value)),
+            FormItemKind::Action(event) => event.clone(),
         }
     }
 }
@@ -202,7 +202,7 @@ impl<'a> Screen for Settings<'a> {
         .collect()
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         // confirm popup
         if self.is_exit_confirm_visible {
             match event {
@@ -213,8 +213,9 @@ impl<'a> Screen for Settings<'a> {
                     ..
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => {
-                        emit(UiEvent::SettingsFormCancelRequested);
                         self.is_exit_confirm_visible = false;
+
+                        return UiAction::SettingsFormCancel;
                     }
                     KeyCode::Esc => {
                         self.is_exit_confirm_visible = false;
@@ -224,7 +225,7 @@ impl<'a> Screen for Settings<'a> {
                 _ => {}
             }
 
-            return true;
+            return UiAction::Consumed;
         }
 
         // input popup
@@ -241,22 +242,23 @@ impl<'a> Screen for Settings<'a> {
                     KeyCode::Enter => {
                         match handle_popup_input_submit(form_item, popup_input_state) {
                             Ok(value) => {
-                                emit(UiEvent::SettingsFormItemSubmitted(form_item, value));
                                 self.active_form_item = None;
                                 self.popup_input_state = None;
+
+                                return UiAction::SettingsSubmitFormItem(form_item, value);
                             }
                             Err(e) => {
                                 popup_input_state.set_error(e.to_string());
                             }
                         }
 
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Esc => {
                         self.active_form_item = None;
                         self.popup_input_state = None;
 
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
@@ -268,7 +270,7 @@ impl<'a> Screen for Settings<'a> {
 
             let _ = popup_input_state.handle_event(event.clone());
 
-            return true;
+            return UiAction::Consumed;
         }
 
         // dropdown popup
@@ -285,18 +287,18 @@ impl<'a> Screen for Settings<'a> {
                     ..
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => {
-                        emit(UiEvent::SettingsFormItemSubmitted(form_item, value.clone()));
+                        let value = value.clone();
 
                         self.active_form_item = None;
                         self.popup_dropdown_state = None;
 
-                        return true;
+                        return UiAction::SettingsSubmitFormItem(form_item, value);
                     }
                     KeyCode::Esc => {
                         self.active_form_item = None;
                         self.popup_dropdown_state = None;
 
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
@@ -305,7 +307,7 @@ impl<'a> Screen for Settings<'a> {
 
             popup_dropdown_state.handle_event(event.clone());
 
-            return true;
+            return UiAction::Consumed;
         }
 
         // bitmask dropdown popup
@@ -320,21 +322,18 @@ impl<'a> Screen for Settings<'a> {
                     ..
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => {
-                        emit(UiEvent::SettingsFormItemSubmitted(
-                            form_item,
-                            FormValue::UnsignedInt32(popup_dropdown_bitmask_state.get_value()),
-                        ));
+                        let value = FormValue::UnsignedInt32(popup_dropdown_bitmask_state.get_value());
 
                         self.active_form_item = None;
                         self.popup_dropdown_bitmask_state = None;
 
-                        return true;
+                        return UiAction::SettingsSubmitFormItem(form_item, value);
                     }
                     KeyCode::Esc => {
                         self.active_form_item = None;
                         self.popup_dropdown_bitmask_state = None;
 
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
@@ -343,7 +342,7 @@ impl<'a> Screen for Settings<'a> {
 
             let _ = popup_dropdown_bitmask_state.handle_event(event.clone());
 
-            return true;
+            return UiAction::Consumed;
         }
 
         // default
@@ -352,7 +351,7 @@ impl<'a> Screen for Settings<'a> {
                 .settings_list_state
                 .handle_navigation_events(event, Some(state.settings_menu.len()))
         {
-            return true;
+            return UiAction::Consumed;
         }
 
         if let SettingsFormState::Loaded {
@@ -363,7 +362,7 @@ impl<'a> Screen for Settings<'a> {
                 .form_list_state
                 .handle_navigation_events(event, Some(active_form_items.len()))
         {
-            return true;
+            return UiAction::Consumed;
         }
 
         match event {
@@ -377,23 +376,20 @@ impl<'a> Screen for Settings<'a> {
                     if let Some(index) = self.settings_list_state.selected
                         && let Some(SettingsItem::Form { id, .. }) = state.settings_menu.get(index)
                     {
-                        emit(UiEvent::SettingsFormSelected(*id));
-                        return true;
+                        return UiAction::SettingsSelectForm(*id);
                     }
                 }
                 (
                     KeyCode::Esc | KeyCode::Left,
                     SettingsFormState::Loading { .. } | SettingsFormState::LoadingFailed { .. },
                 ) if modifiers.is_empty() => {
-                    emit(UiEvent::SettingsFormCancelRequested);
-                    return true;
+                    return UiAction::SettingsFormCancel;
                 }
                 (KeyCode::Enter, SettingsFormState::Loaded { id, form_items }) if modifiers.is_empty() => {
                     if self.is_exit_confirm_visible {
-                        emit(UiEvent::SettingsFormCancelRequested);
                         self.is_exit_confirm_visible = false;
 
-                        return true;
+                        return UiAction::SettingsFormCancel;
                     }
 
                     let index = self.form_list_state.selected.expect("should be Some");
@@ -409,36 +405,31 @@ impl<'a> Screen for Settings<'a> {
                         FormItemKey::None => FormValue::Option(None),
                     };
 
-                    self.handle_form_item_edit(form_item, &value, emit);
-
-                    return true;
+                    return self.handle_form_item_edit(form_item, &value);
                 }
                 (KeyCode::Esc | KeyCode::Left, SettingsFormState::Loaded { .. }) if modifiers.is_empty() => {
                     if state.settings_form_is_changed {
                         self.is_exit_confirm_visible = true;
-                    } else {
-                        emit(UiEvent::SettingsFormCancelRequested);
-                        self.form_list_state = ListState::default();
+
+                        return UiAction::Consumed;
                     }
 
-                    return true;
+                    self.form_list_state = ListState::default();
+
+                    return UiAction::SettingsFormCancel;
                 }
                 (KeyCode::Esc, SettingsFormState::Saving { id }) if modifiers.is_empty() => {
-                    emit(UiEvent::SettingsFormSavingCancelled(*id));
-
-                    return true;
+                    return UiAction::SettingsCancelFormSaving(*id);
                 }
                 (KeyCode::Char('r'), SettingsFormState::Loaded { .. })
                     if modifiers.is_empty() && state.settings_form_is_changed =>
                 {
-                    emit(UiEvent::SettingsFormResetRequested);
-                    return true;
+                    return UiAction::SettingsResetForm;
                 }
                 (KeyCode::Char('s'), SettingsFormState::Loaded { id, .. })
                     if modifiers.is_empty() && state.settings_form_is_changed =>
                 {
-                    emit(UiEvent::SettingsFormSaveRequested(*id));
-                    return true;
+                    return UiAction::SettingsSaveForm(*id);
                 }
                 (KeyCode::Char('c'), SettingsFormState::Loaded { id, form_items }) if modifiers.is_empty() => {
                     let index = self.form_list_state.selected.expect("should be Some");
@@ -451,8 +442,7 @@ impl<'a> Screen for Settings<'a> {
                     };
 
                     if let Some(v) = form_value {
-                        emit(UiEvent::CopyToClipboardRequested(form_item.format(&v)));
-                        return true;
+                        return UiAction::ClipboardCopy(form_item.format(&v));
                     }
                 }
                 _ => {}
@@ -460,10 +450,10 @@ impl<'a> Screen for Settings<'a> {
             _ => {}
         }
 
-        false
+        UiAction::Unhandled
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
         let h = Layout::horizontal([Constraint::Ratio(2, 6), Constraint::Ratio(4, 6)]).split(area);
 
         self.settings_list_state.fix_selection(state.settings_menu.len());

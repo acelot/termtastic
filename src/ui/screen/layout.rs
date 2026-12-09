@@ -61,7 +61,7 @@ impl<'a> Screen for Layout<'a> {
         }
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         if let Event::Key(KeyEvent {
             code: KeyCode::Char('c'),
             modifiers,
@@ -69,49 +69,36 @@ impl<'a> Screen for Layout<'a> {
         }) = event
             && modifiers.contains(KeyModifiers::CONTROL)
         {
-            emit(UiEvent::QuitRequested);
-            return true;
+            return UiAction::Quit;
         }
 
         if let Some(node_key) = state.nodeinfo_key {
-            if self
+            return match self
                 .nodeinfo_widget_state
-                .handle_event((node_key, state).into(), event.clone(), &mut |ev| match ev {
-                    NodeInfoWidgetEvent::CloseRequested => {
-                        emit(UiEvent::NodeInfoPopupCloseRequested);
-                    }
-                    NodeInfoWidgetEvent::CopyToClipboardRequested(s) => {
-                        emit(UiEvent::CopyToClipboardRequested(s));
-                    }
-                    NodeInfoWidgetEvent::DirectChatRequested(node_key) => {
-                        emit(UiEvent::DirectChatRequested { node_key });
-                    }
-                    NodeInfoWidgetEvent::NodeDeleteRequested => {
-                        emit(UiEvent::NodeDeleteRequested { node_key });
-                    }
-                    NodeInfoWidgetEvent::TracerouteRequested => {
-                        emit(UiEvent::TracerouteRequested { node_key });
-                    }
-                })
+                .handle_event((node_key, state).into(), event.clone())
             {
-                return true;
-            }
-
-            return false;
+                NodeInfoWidgetEvent::Consumed => UiAction::Consumed,
+                NodeInfoWidgetEvent::Unhandled => UiAction::Unhandled,
+                NodeInfoWidgetEvent::CloseRequested => UiAction::NodeInfoPopupClose,
+                NodeInfoWidgetEvent::CopyToClipboardRequested(s) => UiAction::ClipboardCopy(s),
+                NodeInfoWidgetEvent::DirectChatRequested(node_key) => UiAction::DirectChat { node_key },
+                NodeInfoWidgetEvent::NodeDeleteRequested => UiAction::NodeDelete { node_key },
+                NodeInfoWidgetEvent::TracerouteRequested => UiAction::Traceroute { node_key },
+            };
         }
 
-        let is_handled = match state.active_tab {
-            Tab::Chat => self.chat_screen.handle_event(state, event, emit),
-            Tab::Nodes => self.nodes_screen.handle_event(state, event, emit),
-            Tab::Dashboard => self.dashboard_screen.handle_event(state, event, emit),
-            Tab::Settings => self.settings_screen.handle_event(state, event, emit),
-            Tab::Connection => self.connection_screen.handle_event(state, event, emit),
-            Tab::Packets => self.packets_screen.handle_event(state, event, emit),
-            Tab::Logs => self.logs_screen.handle_event(state, event, emit),
+        let ui_action = match state.active_tab {
+            Tab::Chat => self.chat_screen.handle_event(state, event),
+            Tab::Nodes => self.nodes_screen.handle_event(state, event),
+            Tab::Dashboard => self.dashboard_screen.handle_event(state, event),
+            Tab::Settings => self.settings_screen.handle_event(state, event),
+            Tab::Connection => self.connection_screen.handle_event(state, event),
+            Tab::Packets => self.packets_screen.handle_event(state, event),
+            Tab::Logs => self.logs_screen.handle_event(state, event),
         };
 
-        if is_handled {
-            return true;
+        if !matches!(ui_action, UiAction::Unhandled) {
+            return ui_action;
         }
 
         match event {
@@ -122,31 +109,31 @@ impl<'a> Screen for Layout<'a> {
                 ..
             }) => match code {
                 KeyCode::Tab if modifiers.is_empty() => {
-                    emit(UiEvent::TabNextRequested);
-                    return true;
+                    return UiAction::TabSwitchToNext;
                 }
                 KeyCode::BackTab => {
-                    emit(UiEvent::TabPreviousRequested);
-                    return true;
+                    return UiAction::TabSwitchToPrevious;
                 }
                 KeyCode::Esc if modifiers.is_empty() => {
-                    if self.last_esc_t.elapsed() < Duration::from_millis(300) {
-                        emit(UiEvent::QuitRequested);
+                    let ui_action = if self.last_esc_t.elapsed() < Duration::from_millis(300) {
+                        UiAction::Quit
                     } else {
-                        emit(UiEvent::TryingToQuit);
-                    }
+                        UiAction::TryingToQuit
+                    };
 
                     self.last_esc_t = Instant::now();
+
+                    return ui_action;
                 }
                 _ => {}
             },
             _ => {}
         }
 
-        false
+        UiAction::Unhandled
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiAction)) {
         if area.width < MIN_TERMINAL_SIZE.0 || area.height < MIN_TERMINAL_SIZE.1 {
             TerminalSizeWidget::new(MIN_TERMINAL_SIZE).render(area, frame.buffer_mut());
             return;

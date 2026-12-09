@@ -1,5 +1,5 @@
 use crate::state::State;
-use crate::types::UiEvent;
+use crate::types::UiAction;
 use crate::ui::screen::{Layout, Screen};
 use crate::{APP_NAME, APP_VERSION};
 use crossterm::terminal::SetTitle;
@@ -24,16 +24,16 @@ use tokio::sync::{broadcast, watch};
 use tokio_graceful_shutdown::SubsystemHandle;
 
 pub struct Ui<'a> {
-    ui_event_tx: broadcast::Sender<UiEvent>,
+    ui_action_tx: broadcast::Sender<UiAction>,
     state_rx: watch::Receiver<State>,
     crossterm_events: EventStream,
     layout: Layout<'a>,
 }
 
 impl<'a> Ui<'a> {
-    pub fn new(ui_event_tx: broadcast::Sender<UiEvent>, state_rx: watch::Receiver<State>) -> Self {
+    pub fn new(ui_action_tx: broadcast::Sender<UiAction>, state_rx: watch::Receiver<State>) -> Self {
         Self {
-            ui_event_tx,
+            ui_action_tx,
             state_rx,
             crossterm_events: EventStream::new(),
             layout: Layout::new(),
@@ -86,10 +86,15 @@ impl<'a> Ui<'a> {
                 self.redraw(terminal)?;
             }
             Some(Ok(event)) => {
-                if self.layout.handle_event(&self.state_rx.borrow(), &event, &|ev| {
-                    let _ = self.ui_event_tx.send(ev);
-                }) {
-                    self.redraw(terminal)?;
+                let ui_action = self.layout.handle_event(&self.state_rx.borrow(), &event);
+
+                match ui_action {
+                    UiAction::Consumed => self.redraw(terminal)?,
+                    UiAction::Unhandled => {}
+                    ui_action => {
+                        let _ = self.ui_action_tx.send(ui_action);
+                        self.redraw(terminal)?;
+                    }
                 }
             }
             Some(Err(e)) => tracing::error!("event catching error {:?}", e),
@@ -106,7 +111,7 @@ impl<'a> Ui<'a> {
 
         terminal.draw(|frame| {
             self.layout.render(&state, frame, frame.area(), &|ev| {
-                let _ = self.ui_event_tx.send(ev);
+                let _ = self.ui_action_tx.send(ev);
             })
         })?;
 

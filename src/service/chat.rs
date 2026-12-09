@@ -9,7 +9,7 @@ use tracing_unwrap::OptionExt;
 use crate::{
     meshtastic::types::{CommandToMeshtastic, MeshPacketVariant, MeshtasticEvent, TextMessage},
     state::StateAction,
-    types::{Message, Toast, UiEvent},
+    types::{Message, Toast, UiAction},
 };
 use crate::{
     meshtastic::types::{DecodedMeshPacketApp, MeshPacket},
@@ -20,7 +20,7 @@ use crate::{state::State, ui::helpers::DateTimeExt};
 const CHAT_TOP_DEBOUNCE_DELAY_MILLIS: u128 = 1000;
 
 pub struct ChatService {
-    ui_event_rx: broadcast::Receiver<UiEvent>,
+    ui_action_rx: broadcast::Receiver<UiAction>,
     state_rx: watch::Receiver<State>,
     state_action_tx: mpsc::UnboundedSender<StateAction>,
     meshtastic_command_tx: mpsc::UnboundedSender<CommandToMeshtastic>,
@@ -30,14 +30,14 @@ pub struct ChatService {
 
 impl ChatService {
     pub fn new(
-        ui_event_rx: broadcast::Receiver<UiEvent>,
+        ui_action_rx: broadcast::Receiver<UiAction>,
         state_rx: watch::Receiver<State>,
         state_action_tx: mpsc::UnboundedSender<StateAction>,
         meshtastic_command_tx: mpsc::UnboundedSender<CommandToMeshtastic>,
         meshtastic_event_rx: broadcast::Receiver<MeshtasticEvent>,
     ) -> Self {
         Self {
-            ui_event_rx,
+            ui_action_rx,
             state_rx,
             state_action_tx,
             meshtastic_command_tx,
@@ -49,7 +49,7 @@ impl ChatService {
     pub async fn run(mut self, subsys: &mut SubsystemHandle) -> anyhow::Result<()> {
         loop {
             tokio::select! {
-                event = self.ui_event_rx.recv() => self.handle_ui_event(event),
+                event = self.ui_action_rx.recv() => self.handle_ui_event(event),
                 event = self.meshtastic_event_rx.recv() => self.handle_meshtastic_event(event),
                 _ = subsys.on_shutdown_requested() => {
                     tracing::info!("shutdown");
@@ -61,25 +61,25 @@ impl ChatService {
         Ok(())
     }
 
-    fn handle_ui_event(&mut self, event: Result<UiEvent, broadcast::error::RecvError>) {
+    fn handle_ui_event(&mut self, event: Result<UiAction, broadcast::error::RecvError>) {
         let state = self.state_rx.borrow();
 
         match event {
             Ok(app_event) => match app_event {
-                UiEvent::ChatSelected(chat) => {
+                UiAction::ChatSelect(chat) => {
                     let _ = self.state_action_tx.send(StateAction::ActiveChatSet(chat));
                 }
-                UiEvent::ChatPurgeRequested(chat) => {
+                UiAction::ChatPurge(chat) => {
                     let _ = self.state_action_tx.send(StateAction::ChatPurge(chat));
 
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::success("chat is purged")));
                 }
-                UiEvent::ChatSwitchRequested => {
+                UiAction::ChatQuit => {
                     let _ = self.state_action_tx.send(StateAction::ActiveChatUnset);
                 }
-                UiEvent::ChatTopReached => {
+                UiAction::ChatTopReached => {
                     if self.last_chat_top_t.elapsed().as_millis() > CHAT_TOP_DEBOUNCE_DELAY_MILLIS {
                         let _ = self.state_action_tx.send(StateAction::Toast(Toast::normal(
                             "press <Shift+Up> to load previous messages",
@@ -88,14 +88,14 @@ impl ChatService {
 
                     self.last_chat_top_t = Instant::now();
                 }
-                UiEvent::ChatPreviousMessagesLoadRequested => {
+                UiAction::ChatLoadPreviousMessages => {
                     if let Some(active_chat) = state.active_chat.as_ref().cloned() {
                         let _ = self
                             .state_action_tx
                             .send(StateAction::PreviousMessagesLoadPending(active_chat));
                     }
                 }
-                UiEvent::ChatMessageSubmitted { text, reply_id } => match state.active_chat {
+                UiAction::ChatSubmitMessage { text, reply_id } => match state.active_chat {
                     Some(Chat::Channel(channel_id)) => {
                         let _ = self
                             .meshtastic_command_tx
@@ -122,7 +122,7 @@ impl ChatService {
                     }
                     _ => {}
                 },
-                UiEvent::ChatReactionSubmitted { emoji, reply_id } => match state.active_chat {
+                UiAction::ChatSubmitReaction { emoji, reply_id } => match state.active_chat {
                     Some(Chat::Channel(channel_id)) => {
                         let _ = self
                             .meshtastic_command_tx
@@ -149,7 +149,7 @@ impl ChatService {
                     }
                     _ => {}
                 },
-                UiEvent::ChatMessageSelected(chat, message_id) => {
+                UiAction::ChatSelectMessage(chat, message_id) => {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::ChatSelectMessage(chat, message_id));

@@ -28,17 +28,18 @@ impl Screen for Dashboard {
         ]
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         if self.editor_state.is_some() {
             let action = self.editor_state.as_mut().expect("should be Some").handle_event(event);
 
-            match action {
-                DashboardEditorAction::Save(layout) => emit(UiEvent::DashboardLayoutSaveRequested(layout)),
-                DashboardEditorAction::Close => self.editor_state = None,
-                DashboardEditorAction::Consumed => {}
-            }
-
-            return true;
+            return match action {
+                DashboardEditorAction::Save(layout) => UiAction::DashboardLayoutSave(layout),
+                DashboardEditorAction::Close => {
+                    self.editor_state = None;
+                    UiAction::Consumed
+                }
+                DashboardEditorAction::Consumed => UiAction::Consumed,
+            };
         }
 
         match event {
@@ -50,44 +51,44 @@ impl Screen for Dashboard {
             }) => match code {
                 KeyCode::Up if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_up();
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Down if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_down();
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Home if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_to_top();
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::End if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_to_bottom();
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Char('e') if modifiers.is_empty() => {
                     self.editor_state = Some(DashboardEditorState::new(state.dashboard_layout.clone()));
-                    return true;
+                    return UiAction::Consumed;
                 }
                 _ => {}
             },
             Event::Mouse(MouseEvent { kind, modifiers, .. }) => match kind {
                 MouseEventKind::ScrollUp if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_up();
-                    return true;
+                    return UiAction::Consumed;
                 }
                 MouseEventKind::ScrollDown if modifiers.is_empty() => {
                     self.scroll_view_state.scroll_down();
-                    return true;
+                    return UiAction::Consumed;
                 }
                 _ => {}
             },
             _ => {}
         }
 
-        false
+        UiAction::Unhandled
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
         let rows: Vec<u16> = state
             .dashboard_layout
             .rows

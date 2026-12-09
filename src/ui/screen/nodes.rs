@@ -157,25 +157,25 @@ impl<'a> Screen for Nodes<'a> {
         .collect()
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
-        if self.is_emoji_selector_visible
-            && self
-                .emoji_selector_state
-                .handle_event(event.clone(), &mut |ev| match ev {
-                    EmojiSelectorWidgetEvent::EmojiSubmitted(emoji) => {
-                        self.filter_input.insert_str(emoji.as_str());
-                        self.is_emoji_selector_visible = false;
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
+        if self.is_emoji_selector_visible {
+            match self.emoji_selector_state.handle_event(event.clone()) {
+                EmojiSelectorWidgetEvent::EmojiSubmitted(emoji) => {
+                    self.filter_input.insert_str(emoji.as_str());
+                    self.is_emoji_selector_visible = false;
 
-                        emit(UiEvent::NodesFilterChanged {
-                            query: self.filter_input.lines()[0].clone(),
-                        });
-                    }
-                    EmojiSelectorWidgetEvent::CloseRequested => {
-                        self.is_emoji_selector_visible = false;
-                    }
-                })
-        {
-            return true;
+                    return UiAction::NodesFilterChange {
+                        query: self.filter_input.lines()[0].clone(),
+                    };
+                }
+                EmojiSelectorWidgetEvent::CloseRequested => {
+                    self.is_emoji_selector_visible = false;
+
+                    return UiAction::Consumed;
+                }
+                EmojiSelectorWidgetEvent::Consumed => return UiAction::Consumed,
+                EmojiSelectorWidgetEvent::Unhandled => {}
+            }
         }
 
         if self.is_filter_help_visible {
@@ -188,40 +188,40 @@ impl<'a> Screen for Nodes<'a> {
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Esc => {
                         self.is_filter_help_visible = false;
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Up => {
                         self.filter_help_scroll_state.prev();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Down => {
                         self.filter_help_scroll_state.next();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 Event::Mouse(MouseEvent { kind, .. }) => match kind {
                     MouseEventKind::ScrollUp => {
                         self.filter_help_scroll_state.prev();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     MouseEventKind::ScrollDown => {
                         self.filter_help_scroll_state.next();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 _ => {}
             }
 
-            return false;
+            return UiAction::Unhandled;
         }
 
         if self
             .list_state
             .handle_navigation_events(event, Some(state.nodes_view.len()))
         {
-            return true;
+            return UiAction::Consumed;
         }
 
         match event {
@@ -233,44 +233,44 @@ impl<'a> Screen for Nodes<'a> {
             }) => match code {
                 KeyCode::F(1) if modifiers.is_empty() => {
                     self.is_filter_help_visible = true;
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::F(4) | KeyCode::Enter if modifiers.is_empty() => {
                     if let Some(node_key) = self.list_state.selected.and_then(|index| state.nodes_view.get(index)) {
-                        emit(UiEvent::NodeInfoPopupOpenRequested { node_key: *node_key });
+                        return UiAction::NodeInfoPopupOpen { node_key: *node_key };
                     }
-                    return true;
+
+                    return UiAction::Consumed;
                 }
                 KeyCode::F(5) if modifiers.is_empty() => {
                     self.is_emoji_selector_visible = true;
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::F(6) if modifiers.contains(KeyModifiers::SHIFT) => {
-                    emit(UiEvent::NodesSortByPrevRequested);
-                    return true;
+                    return UiAction::NodesSortByPrev;
                 }
                 KeyCode::F(6) if modifiers.is_empty() => {
-                    emit(UiEvent::NodesSortByNextRequested);
-                    return true;
+                    return UiAction::NodesSortByNext;
                 }
                 KeyCode::F(2) if modifiers.is_empty() => {
                     if let Some(node_key) = self.list_state.selected.and_then(|index| state.nodes_view.get(index)) {
-                        emit(UiEvent::DirectChatRequested { node_key: *node_key });
+                        return UiAction::DirectChat { node_key: *node_key };
                     }
-                    return true;
+
+                    return UiAction::Consumed;
                 }
                 KeyCode::Tab | KeyCode::BackTab | KeyCode::Esc | KeyCode::F(12) => {
                     // capture these events to prevent handling them by input widget
-                    return false;
+                    return UiAction::Unhandled;
                 }
                 _ => {}
             },
             Event::Paste(text) => {
                 self.filter_input.insert_str(text);
 
-                emit(UiEvent::NodesFilterChanged {
+                return UiAction::NodesFilterChange {
                     query: self.filter_input.lines()[0].clone(),
-                });
+                };
             }
             _ => {}
         }
@@ -278,15 +278,15 @@ impl<'a> Screen for Nodes<'a> {
         if self.filter_input.input(event.clone()) {
             self.is_filter_input_dirty = true;
 
-            emit(UiEvent::NodesFilterChanged {
+            UiAction::NodesFilterChange {
                 query: self.filter_input.lines()[0].clone(),
-            });
+            }
+        } else {
+            UiAction::Consumed
         }
-
-        true
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
         if self
             .list_state
             .selected

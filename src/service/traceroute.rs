@@ -12,7 +12,7 @@ use tokio_graceful_shutdown::SubsystemHandle;
 use crate::{
     meshtastic::types::{CommandToMeshtastic, DecodedMeshPacketApp, MeshPacket, MeshtasticEvent},
     state::{State, StateAction},
-    types::{Toast, TracerouteItem, TracerouteState, UNKNOWN_NODE, UiEvent},
+    types::{Toast, TracerouteItem, TracerouteState, UNKNOWN_NODE, UiAction},
 };
 
 const CHECK_TRACEROUTE_INTERVAL_MILLIS: u64 = 500;
@@ -20,7 +20,7 @@ const TRACEROUTE_TIMEOUT_SECS: i64 = 60;
 const TRACEROUTE_SNR_MULTIPLIER: f32 = 4.0;
 
 pub struct TracerouteService {
-    ui_event_rx: broadcast::Receiver<UiEvent>,
+    ui_action_rx: broadcast::Receiver<UiAction>,
     state_rx: watch::Receiver<State>,
     state_action_tx: mpsc::UnboundedSender<StateAction>,
     stored_action_rx: broadcast::Receiver<StateAction>,
@@ -30,7 +30,7 @@ pub struct TracerouteService {
 
 impl TracerouteService {
     pub fn new(
-        ui_event_rx: broadcast::Receiver<UiEvent>,
+        ui_action_rx: broadcast::Receiver<UiAction>,
         state_rx: watch::Receiver<State>,
         state_action_tx: mpsc::UnboundedSender<StateAction>,
         stored_action_rx: broadcast::Receiver<StateAction>,
@@ -38,7 +38,7 @@ impl TracerouteService {
         meshtastic_event_rx: broadcast::Receiver<MeshtasticEvent>,
     ) -> Self {
         Self {
-            ui_event_rx,
+            ui_action_rx,
             state_rx,
             state_action_tx,
             stored_action_rx,
@@ -53,7 +53,7 @@ impl TracerouteService {
         loop {
             tokio::select! {
                 event = self.stored_action_rx.recv() => self.handle_stored_action(event),
-                event = self.ui_event_rx.recv() => self.handle_ui_event(event),
+                event = self.ui_action_rx.recv() => self.handle_ui_event(event),
                 event = self.meshtastic_event_rx.recv() => self.handle_meshtastic_event(event),
                 _ = check_traceroutes_interval.tick() => self.check_traceroutes(),
                 _ = subsys.on_shutdown_requested() => {
@@ -93,9 +93,9 @@ impl TracerouteService {
         }
     }
 
-    fn handle_ui_event(&self, event: Result<UiEvent, broadcast::error::RecvError>) {
+    fn handle_ui_event(&self, event: Result<UiAction, broadcast::error::RecvError>) {
         match event {
-            Ok(UiEvent::TracerouteRequested { node_key }) => {
+            Ok(UiAction::Traceroute { node_key }) => {
                 let my_node_key = self.state_rx.borrow().my_node_key.expect("should be Some");
 
                 if node_key == my_node_key {

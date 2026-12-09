@@ -79,7 +79,7 @@ impl Screen for Packets {
         .collect()
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         self.sync_selection(state);
 
         if let Some(record) = &self.popup_record {
@@ -92,45 +92,44 @@ impl Screen for Packets {
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Up => {
                         self.popup_scroll_view_state.scroll_up();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Down => {
                         self.popup_scroll_view_state.scroll_down();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Home => {
                         self.popup_scroll_view_state.scroll_to_top();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::End => {
                         self.popup_scroll_view_state.scroll_to_bottom();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Char('c') => {
-                        emit(UiEvent::CopyToClipboardRequested(record.clone().into()));
-                        return true;
+                        return UiAction::ClipboardCopy(record.clone().into());
                     }
                     KeyCode::Esc => {
                         self.popup_record = None;
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 Event::Mouse(MouseEvent { kind, .. }) => match kind {
                     MouseEventKind::ScrollUp => {
                         self.popup_scroll_view_state.scroll_up();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     MouseEventKind::ScrollDown => {
                         self.popup_scroll_view_state.scroll_down();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 _ => {}
             }
 
-            return false;
+            return UiAction::Unhandled;
         }
 
         if self
@@ -142,7 +141,7 @@ impl Screen for Packets {
                 self.follow = index == state.mesh_packets_log.len() - 1;
             }
 
-            return true;
+            return UiAction::Consumed;
         }
 
         match event {
@@ -158,26 +157,23 @@ impl Screen for Packets {
                         self.popup_scroll_view_state.scroll_to_top();
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Char('c')
                     if modifiers.is_empty()
                         && let Some(i) = self.list_state.selected =>
                 {
-                    emit(UiEvent::CopyToClipboardRequested(
-                        state.mesh_packets_log[i].clone().into(),
-                    ));
-                    return true;
+                    return UiAction::ClipboardCopy(state.mesh_packets_log[i].clone().into());
                 }
                 _ => {}
             },
             _ => {}
         }
 
-        false
+        UiAction::Unhandled
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
         self.sync_selection(state);
 
         let [header_area, list_area, _] =

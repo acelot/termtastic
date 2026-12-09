@@ -105,7 +105,6 @@
 - [ ] Ignore node feature
 - [ ] Add node to favorites
 - [ ] Import configuration from a link
-- [ ] Set fixed GPS position
 - [ ] Set time from host
 
 ## Stack

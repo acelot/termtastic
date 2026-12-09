@@ -3,7 +3,7 @@ use crate::ui::prelude::*;
 pub trait Screen {
     fn get_hotkeys(&self, state: &State) -> Vec<Hotkey>;
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool;
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction;
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiEvent));
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiAction));
 }

@@ -42,38 +42,38 @@ impl<'a> EmojiSelectorState<'a> {
         self.list_state.select(Some(0));
     }
 
-    pub fn handle_event(&mut self, event: Event, emit: &mut impl FnMut(EmojiSelectorWidgetEvent)) -> bool {
+    pub fn handle_event(&mut self, event: Event) -> EmojiSelectorWidgetEvent {
         self.list_state.fix_selection(self.emojis.len());
 
         if self
             .list_state
             .handle_navigation_events(&event, Some(self.emojis.len()))
         {
-            return true;
+            return EmojiSelectorWidgetEvent::Consumed;
         }
 
         match event {
             Event::Key(KeyEvent { code, modifiers, .. }) => match code {
                 KeyCode::Enter if modifiers.is_empty() => {
                     if let Some(emoji) = self.get_value() {
-                        emit(EmojiSelectorWidgetEvent::EmojiSubmitted(emoji));
                         self.reset();
-                        return true;
+
+                        return EmojiSelectorWidgetEvent::EmojiSubmitted(emoji);
                     }
                 }
                 KeyCode::Esc if modifiers.is_empty() => {
-                    emit(EmojiSelectorWidgetEvent::CloseRequested);
                     self.reset();
-                    return true;
+
+                    return EmojiSelectorWidgetEvent::CloseRequested;
                 }
                 KeyCode::Tab | KeyCode::BackTab | KeyCode::Esc | KeyCode::F(12) => {
                     // capture these events to prevent handling by input widget
-                    return false;
+                    return EmojiSelectorWidgetEvent::Unhandled;
                 }
                 _ => {
                     self.input_widget.input(event);
                     self.update();
-                    return true;
+                    return EmojiSelectorWidgetEvent::Consumed;
                 }
             },
             Event::Paste(text) => {
@@ -83,11 +83,11 @@ impl<'a> EmojiSelectorState<'a> {
             _ => {
                 self.input_widget.input(event);
                 self.update();
-                return true;
+                return EmojiSelectorWidgetEvent::Consumed;
             }
         }
 
-        true
+        EmojiSelectorWidgetEvent::Consumed
     }
 
     fn get_value(&self) -> Option<&'static Emoji> {
@@ -197,7 +197,9 @@ impl Widget for EmojiWidget {
     }
 }
 
-pub enum EmojiSelectorWidgetEvent<'a> {
-    EmojiSubmitted(&'a Emoji),
+pub enum EmojiSelectorWidgetEvent {
+    EmojiSubmitted(&'static Emoji),
     CloseRequested,
+    Consumed,
+    Unhandled,
 }

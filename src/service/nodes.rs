@@ -13,7 +13,7 @@ use tokio_graceful_shutdown::SubsystemHandle;
 use crate::{
     meshtastic::types::{CommandToMeshtastic, MeshPacketVariant, MeshtasticEvent},
     state::StateAction,
-    types::{Node, UiEvent},
+    types::{Node, UiAction},
 };
 use crate::{
     meshtastic::types::{DecodedMeshPacketApp, MeshPacket},
@@ -25,7 +25,7 @@ pub const ONLINE_NODE_THRESHOLD_SECS: i64 = 7200;
 const UPDATE_ONLINE_NODES_INTERVAL_SECS: u64 = 2;
 
 pub struct NodesService {
-    ui_event_rx: broadcast::Receiver<UiEvent>,
+    ui_action_rx: broadcast::Receiver<UiAction>,
     state_rx: watch::Receiver<State>,
     state_action_tx: mpsc::UnboundedSender<StateAction>,
     meshtastic_command_tx: mpsc::UnboundedSender<CommandToMeshtastic>,
@@ -34,14 +34,14 @@ pub struct NodesService {
 
 impl NodesService {
     pub fn new(
-        ui_event_rx: broadcast::Receiver<UiEvent>,
+        ui_action_rx: broadcast::Receiver<UiAction>,
         state_rx: watch::Receiver<State>,
         state_action_tx: mpsc::UnboundedSender<StateAction>,
         meshtastic_command_tx: mpsc::UnboundedSender<CommandToMeshtastic>,
         meshtastic_event_rx: broadcast::Receiver<MeshtasticEvent>,
     ) -> Self {
         Self {
-            ui_event_rx,
+            ui_action_rx,
             state_rx,
             state_action_tx,
             meshtastic_command_tx,
@@ -54,7 +54,7 @@ impl NodesService {
 
         loop {
             tokio::select! {
-                event = self.ui_event_rx.recv() => self.handle_ui_event(event),
+                event = self.ui_action_rx.recv() => self.handle_ui_event(event),
                 event = self.meshtastic_event_rx.recv() => self.handle_meshtastic_event(event),
                 _ = online_nodes_interval.tick() => self.update_online_nodes(),
                 _ = subsys.on_shutdown_requested() => {
@@ -67,28 +67,28 @@ impl NodesService {
         Ok(())
     }
 
-    fn handle_ui_event(&self, event: Result<UiEvent, broadcast::error::RecvError>) {
+    fn handle_ui_event(&self, event: Result<UiAction, broadcast::error::RecvError>) {
         let state = &self.state_rx.borrow();
 
         match event {
             Ok(app_event) => match app_event {
-                UiEvent::DirectChatRequested { node_key } => {
+                UiAction::DirectChat { node_key } => {
                     let _ = self.state_action_tx.send(StateAction::DirectChatStart { node_key });
                 }
-                UiEvent::NodesSortByPrevRequested => {
+                UiAction::NodesSortByPrev => {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::NodesSortBySet(state.nodes_sort_by.prev()));
                 }
-                UiEvent::NodesSortByNextRequested => {
+                UiAction::NodesSortByNext => {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::NodesSortBySet(state.nodes_sort_by.next()));
                 }
-                UiEvent::NodesFilterChanged { query } => {
+                UiAction::NodesFilterChange { query } => {
                     let _ = self.state_action_tx.send(StateAction::NodesFilterSet { query });
                 }
-                UiEvent::NodeInfoBroadcastRequested => {
+                UiAction::NodeInfoBroadcast => {
                     let my_node = state.get_my_node().expect("should be Some");
 
                     let user = match my_node.try_into() {
@@ -108,13 +108,13 @@ impl NodesService {
                         .meshtastic_command_tx
                         .send(CommandToMeshtastic::BroadcastNodeInfo { channel_id: 0, user });
                 }
-                UiEvent::NodeInfoPopupOpenRequested { node_key } => {
+                UiAction::NodeInfoPopupOpen { node_key } => {
                     let _ = self.state_action_tx.send(StateAction::NodeInfoKeySet { node_key });
                 }
-                UiEvent::NodeInfoPopupCloseRequested => {
+                UiAction::NodeInfoPopupClose => {
                     let _ = self.state_action_tx.send(StateAction::NodeInfoKeyUnset);
                 }
-                UiEvent::NodeDeleteRequested { node_key } => {
+                UiAction::NodeDelete { node_key } => {
                     let my_node_num = state.my_node_key.expect("should be Some");
 
                     let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::DeleteNode {

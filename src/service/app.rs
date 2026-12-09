@@ -6,22 +6,25 @@ use tokio_graceful_shutdown::SubsystemHandle;
 use crate::state::{State, StateAction};
 use crate::types::{ChannelRole, Chat, Tab, Toast};
 use crate::ui::helpers::ModemPresetExt;
-use crate::ui::prelude::UiEvent;
+use crate::ui::prelude::UiAction;
 
 pub struct AppService {
-    ui_event_rx: broadcast::Receiver<UiEvent>,
+    ui_action_rx: broadcast::Receiver<UiAction>,
     state_action_tx: mpsc::UnboundedSender<StateAction>,
     clipboard: Option<Clipboard>,
 }
 
 impl AppService {
-    pub fn new(ui_event_rx: broadcast::Receiver<UiEvent>, state_action_tx: mpsc::UnboundedSender<StateAction>) -> Self {
+    pub fn new(
+        ui_action_rx: broadcast::Receiver<UiAction>,
+        state_action_tx: mpsc::UnboundedSender<StateAction>,
+    ) -> Self {
         let clipboard = Clipboard::new();
         if let Err(err) = &clipboard {
             tracing::warn!("Failed to acquire clipboard: {err}");
         }
         Self {
-            ui_event_rx,
+            ui_action_rx,
             state_action_tx,
             clipboard: clipboard.ok(),
         }
@@ -30,7 +33,7 @@ impl AppService {
     pub async fn run(mut self, subsys: &mut SubsystemHandle) -> anyhow::Result<()> {
         loop {
             tokio::select! {
-                event = self.ui_event_rx.recv() => self.handle_ui_event(event, subsys),
+                event = self.ui_action_rx.recv() => self.handle_ui_event(event, subsys),
                 _ = subsys.on_shutdown_requested() => {
                     tracing::info!("shutdown");
                     break;
@@ -41,22 +44,22 @@ impl AppService {
         Ok(())
     }
 
-    fn handle_ui_event(&mut self, event: Result<UiEvent, broadcast::error::RecvError>, subsys: &mut SubsystemHandle) {
+    fn handle_ui_event(&mut self, event: Result<UiAction, broadcast::error::RecvError>, subsys: &mut SubsystemHandle) {
         match event {
             Ok(app_event) => match app_event {
-                UiEvent::InitializationRequested => {
+                UiAction::Initialize => {
                     let _ = self.state_action_tx.send(StateAction::SplashLogo);
                 }
-                UiEvent::TabNextRequested => {
+                UiAction::TabSwitchToNext => {
                     let _ = self.state_action_tx.send(StateAction::TabSwitchToNext);
                 }
-                UiEvent::TabPreviousRequested => {
+                UiAction::TabSwitchToPrevious => {
                     let _ = self.state_action_tx.send(StateAction::TabSwitchToPrevious);
                 }
-                UiEvent::DashboardLayoutSaveRequested(layout) => {
+                UiAction::DashboardLayoutSave(layout) => {
                     let _ = self.state_action_tx.send(StateAction::DashboardLayoutSet(layout));
                 }
-                UiEvent::CopyToClipboardRequested(text) => {
+                UiAction::ClipboardCopy(text) => {
                     if let Some(clipboard) = self.clipboard.as_mut() {
                         match clipboard.set_text(text) {
                             Ok(_) => {
@@ -78,12 +81,12 @@ impl AppService {
                         tracing::error!("copy failed: clipboard is not available");
                     }
                 }
-                UiEvent::TryingToQuit => {
+                UiAction::TryingToQuit => {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::normal("press <Esc> twice quickly to quit")));
                 }
-                UiEvent::QuitRequested => {
+                UiAction::Quit => {
                     subsys.request_shutdown();
                 }
                 _ => {}

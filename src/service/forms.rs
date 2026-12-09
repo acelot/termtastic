@@ -30,7 +30,7 @@ use strum::IntoEnumIterator;
 use crate::serde::to_formdata;
 use crate::types::{
     AppGeneralConfig, AppUiConfig, Channel, FormBitMaskVariant, FormData, FormEnumVariant, FormId, FormItem,
-    FormItemKey, FormItemKind, FormValue, PositionConfigWithPosition, UiEvent,
+    FormItemKey, FormItemKind, FormValue, PositionConfigWithPosition, UiAction,
 };
 use nameof::name_of;
 
@@ -832,7 +832,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 FormItemKey::None,
                 "Broadcast my NodeInfo",
                 None,
-                FormItemKind::Action(UiEvent::NodeInfoBroadcastRequested),
+                FormItemKind::Action(UiAction::NodeInfoBroadcast),
             )
             .with_formatter(|_| "<Send>".to_owned()),
         ]),
@@ -1743,14 +1743,14 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 FormItemKey::None,
                 "Reboot Device",
                 None,
-                FormItemKind::Action(UiEvent::DeviceRebootRequested),
+                FormItemKind::Action(UiAction::DeviceReboot),
             )
             .with_formatter(|_| "<REBOOT>".to_owned()),
             FormItem::new(
                 FormItemKey::None,
                 "Shutdown Device",
                 None,
-                FormItemKind::Action(UiEvent::DeviceShutdownRequested),
+                FormItemKind::Action(UiAction::DeviceShutdown),
             )
             .with_formatter(|_| "<SHUTDOWN>".to_owned()),
         ]),

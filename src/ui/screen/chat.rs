@@ -37,9 +37,9 @@ impl<'a> Screen for Chat<'a> {
         .collect()
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         if state.active_chat.is_some() {
-            return self.messenger_screen.handle_event(state, event, emit);
+            return self.messenger_screen.handle_event(state, event);
         }
 
         if self.chat_purge.is_some() {
@@ -51,7 +51,7 @@ impl<'a> Screen for Chat<'a> {
                     ..
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => {
-                        emit(UiEvent::ChatPurgeRequested(self.chat_purge.take().unwrap()));
+                        return UiAction::ChatPurge(self.chat_purge.take().unwrap());
                     }
                     KeyCode::Esc => {
                         self.chat_purge = None;
@@ -61,11 +61,11 @@ impl<'a> Screen for Chat<'a> {
                 _ => {}
             }
 
-            return true;
+            return UiAction::Consumed;
         }
 
         if self.list_state.handle_navigation_events(event, Some(state.chats.len())) {
-            return true;
+            return UiAction::Consumed;
         }
 
         match event {
@@ -77,27 +77,27 @@ impl<'a> Screen for Chat<'a> {
             }) => match code {
                 KeyCode::Enter if modifiers.is_empty() => {
                     if let Some((chat, _)) = self.list_state.selected.and_then(|i| state.chats.get_index(i)) {
-                        emit(UiEvent::ChatSelected(*chat));
+                        return UiAction::ChatSelect(*chat);
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Delete | KeyCode::Backspace if modifiers.is_empty() => {
                     if let Some((chat, _)) = self.list_state.selected.and_then(|i| state.chats.get_index(i)) {
                         self.chat_purge = Some(*chat);
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 _ => {}
             },
             _ => {}
         }
 
-        false
+        UiAction::Unhandled
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiAction)) {
         if state.active_chat.is_some() {
             self.messenger_screen.render(state, frame, area, emit);
             return;

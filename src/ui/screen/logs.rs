@@ -58,7 +58,7 @@ impl Screen for Logs {
         .collect()
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         self.sync_selection(state);
 
         if let Some(record) = &self.popup_record {
@@ -71,37 +71,36 @@ impl Screen for Logs {
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Up => {
                         self.popup_scroll_state.prev();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Down => {
                         self.popup_scroll_state.next();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Char('c') => {
-                        emit(UiEvent::CopyToClipboardRequested(record.clone().into()));
-                        return true;
+                        return UiAction::ClipboardCopy(record.clone().into());
                     }
                     KeyCode::Esc => {
                         self.popup_record = None;
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 Event::Mouse(MouseEvent { kind, .. }) => match kind {
                     MouseEventKind::ScrollUp => {
                         self.popup_scroll_state.prev();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     MouseEventKind::ScrollDown => {
                         self.popup_scroll_state.next();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     _ => {}
                 },
                 _ => {}
             }
 
-            return false;
+            return UiAction::Unhandled;
         }
 
         if self.list_state.handle_navigation_events(event, Some(state.logs.len())) {
@@ -110,7 +109,7 @@ impl Screen for Logs {
                 self.follow = index == state.logs.len() - 1;
             }
 
-            return true;
+            return UiAction::Consumed;
         }
 
         match event {
@@ -126,24 +125,23 @@ impl Screen for Logs {
                         self.popup_scroll_state.first();
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Char('c')
                     if modifiers.is_empty()
                         && let Some(i) = self.list_state.selected =>
                 {
-                    emit(UiEvent::CopyToClipboardRequested(state.logs[i].clone().into()));
-                    return true;
+                    return UiAction::ClipboardCopy(state.logs[i].clone().into());
                 }
                 _ => {}
             },
             _ => {}
         }
 
-        false
+        UiAction::Unhandled
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
         self.sync_selection(state);
 
         let v = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).split(area);

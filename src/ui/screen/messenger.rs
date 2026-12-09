@@ -108,7 +108,7 @@ impl<'a> Screen for Messenger<'a> {
         .collect()
     }
 
-    fn handle_event(&mut self, state: &State, event: &Event, emit: &impl Fn(UiEvent)) -> bool {
+    fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         let active_chat = state.active_chat.as_ref().expect_or_log("channel should be selected");
 
         let input_widget = self
@@ -119,31 +119,35 @@ impl<'a> Screen for Messenger<'a> {
         let is_replying_to = self.replying_to.contains_key(active_chat);
 
         // emoji selector
-        if self.is_emoji_selector_visible
-            && self
-                .emoji_selector_state
-                .handle_event(event.clone(), &mut |ev| match ev {
-                    EmojiSelectorWidgetEvent::EmojiSubmitted(emoji) => {
-                        input_widget.insert_str(emoji.as_str());
-                        self.is_emoji_selector_visible = false;
-                    }
-                    EmojiSelectorWidgetEvent::CloseRequested => {
-                        self.is_emoji_selector_visible = false;
-                    }
-                })
-        {
-            return true;
+        if self.is_emoji_selector_visible {
+            match self.emoji_selector_state.handle_event(event.clone()) {
+                EmojiSelectorWidgetEvent::EmojiSubmitted(emoji) => {
+                    input_widget.insert_str(emoji.as_str());
+                    self.is_emoji_selector_visible = false;
+
+                    return UiAction::Consumed;
+                }
+                EmojiSelectorWidgetEvent::CloseRequested => {
+                    self.is_emoji_selector_visible = false;
+
+                    return UiAction::Consumed;
+                }
+                EmojiSelectorWidgetEvent::Consumed => return UiAction::Consumed,
+                EmojiSelectorWidgetEvent::Unhandled => {}
+            }
         }
 
         // message info
-        if self.message_info.is_some()
-            && self.message_info_state.handle_event(event.clone(), &mut |ev| match ev {
+        if self.message_info.is_some() {
+            match self.message_info_state.handle_event(event.clone()) {
                 MessageInfoWidgetEvent::CloseRequested => {
                     self.message_info = None;
+
+                    return UiAction::Consumed;
                 }
-            })
-        {
-            return true;
+                MessageInfoWidgetEvent::Consumed => return UiAction::Consumed,
+                MessageInfoWidgetEvent::Unhandled => {}
+            }
         }
 
         // replying
@@ -157,62 +161,60 @@ impl<'a> Screen for Messenger<'a> {
                 }) => match code {
                     KeyCode::F(5) if modifiers.is_empty() => {
                         self.is_emoji_selector_visible = true;
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Enter if modifiers.contains(KeyModifiers::SHIFT) => {
                         input_widget.insert_newline();
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Enter if modifiers.is_empty() => {
                         if input_widget.trimmed_len() <= INPUT_VALUE_MAX_LENGTH
                             && let Some((_, message_id)) = self.replying_to.remove(active_chat)
                         {
-                            match input_widget.get_single_emoji() {
-                                Some(emoji) => {
-                                    emit(UiEvent::ChatReactionSubmitted {
-                                        emoji,
-                                        reply_id: Some(message_id),
-                                    });
-                                }
+                            let ui_action = match input_widget.get_single_emoji() {
+                                Some(emoji) => UiAction::ChatSubmitReaction {
+                                    emoji,
+                                    reply_id: Some(message_id),
+                                },
                                 None => {
                                     self.is_follow = true;
 
-                                    emit(UiEvent::ChatMessageSubmitted {
+                                    UiAction::ChatSubmitMessage {
                                         text: input_widget.trimmed_lines().join("\n"),
                                         reply_id: Some(message_id),
-                                    });
+                                    }
                                 }
-                            }
+                            };
 
                             input_widget.clear();
 
-                            return true;
+                            return ui_action;
                         }
+
+                        return UiAction::Unhandled;
                     }
                     KeyCode::Esc if modifiers.is_empty() => {
                         self.replying_to.remove(active_chat);
-                        return true;
+                        return UiAction::Consumed;
                     }
                     KeyCode::Tab | KeyCode::BackTab | KeyCode::F(12) => {
                         // capture these events to prevent handling by input widget
-                        return false;
+                        return UiAction::Unhandled;
                     }
                     _ => {
                         input_widget.input(event.clone());
-                        return true;
+                        return UiAction::Consumed;
                     }
                 },
                 Event::Paste(text) => {
                     input_widget.insert_as_lines(text);
-                    return true;
+                    return UiAction::Consumed;
                 }
                 _ => {
                     input_widget.input(event.clone());
-                    return true;
+                    return UiAction::Consumed;
                 }
             };
-
-            return false;
         }
 
         let list_state = self.list_states.get_mut(active_chat).expect("should exists");
@@ -220,19 +222,21 @@ impl<'a> Screen for Messenger<'a> {
 
         // list events
         if input_widget.is_empty() && list_state.handle_navigation_events(event, Some(messages_ids.len())) {
-            if let Some(selected_index) = list_state.selected {
-                if matches!(event, Event::Key(KeyEvent { code: KeyCode::Up, .. })) && selected_index == 0 {
-                    emit(UiEvent::ChatTopReached);
-                }
+            let Some(selected_index) = list_state.selected else {
+                return UiAction::Consumed;
+            };
 
-                if let Some(&selected_id) = messages_ids.get_index(selected_index) {
-                    emit(UiEvent::ChatMessageSelected(*active_chat, selected_id));
-                }
+            self.is_follow = list_state.selected == messages_ids.len().checked_sub(1);
 
-                self.is_follow = list_state.selected == messages_ids.len().checked_sub(1);
+            if matches!(event, Event::Key(KeyEvent { code: KeyCode::Up, .. })) && selected_index == 0 {
+                return UiAction::ChatTopReached;
             }
 
-            return true;
+            if let Some(&selected_id) = messages_ids.get_index(selected_index) {
+                return UiAction::ChatSelectMessage(*active_chat, selected_id);
+            }
+
+            return UiAction::Consumed;
         }
 
         // default
@@ -245,33 +249,32 @@ impl<'a> Screen for Messenger<'a> {
             }) => match code {
                 KeyCode::Enter if modifiers.contains(KeyModifiers::SHIFT) => {
                     input_widget.insert_newline();
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Enter if modifiers.is_empty() => {
                     if input_widget.is_empty() {
                         self.message_info = list_state.selected.and_then(|i| messages_ids.get_index(i).cloned());
-                        return true;
+                        return UiAction::Consumed;
                     }
 
                     if VALID_INPUT_LENGTH.contains(&input_widget.trimmed_len()) {
                         self.is_follow = true;
 
-                        emit(UiEvent::ChatMessageSubmitted {
-                            text: input_widget.trimmed_lines().join("\n"),
-                            reply_id: None,
-                        });
+                        let text = input_widget.trimmed_lines().join("\n");
 
                         input_widget.clear();
+
+                        return UiAction::ChatSubmitMessage { text, reply_id: None };
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Up if modifiers.contains(KeyModifiers::SHIFT) => {
                     if Some(0) == list_state.selected {
-                        emit(UiEvent::ChatPreviousMessagesLoadRequested);
+                        return UiAction::ChatLoadPreviousMessages;
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::F(2) if modifiers.is_empty() => {
                     if let Some(message) = list_state
@@ -283,7 +286,7 @@ impl<'a> Screen for Messenger<'a> {
                         self.replying_to.insert(*active_chat, (node.clone(), message.id));
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::F(4) if modifiers.is_empty() => {
                     if let Some(node_key) = list_state
@@ -292,14 +295,14 @@ impl<'a> Screen for Messenger<'a> {
                         .and_then(|id| state.messages.get(id))
                         .map(|message| message.from)
                     {
-                        emit(UiEvent::NodeInfoPopupOpenRequested { node_key });
+                        return UiAction::NodeInfoPopupOpen { node_key };
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::F(5) if modifiers.is_empty() => {
                     self.is_emoji_selector_visible = true;
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::F(6) if modifiers.is_empty() => {
                     if let Some(message) = list_state
@@ -307,47 +310,47 @@ impl<'a> Screen for Messenger<'a> {
                         .and_then(|i| messages_ids.get_index(i))
                         .and_then(|id| state.messages.get(id))
                     {
-                        emit(UiEvent::CopyToClipboardRequested(message.text.clone()));
+                        return UiAction::ClipboardCopy(message.text.clone());
                     }
 
-                    return true;
+                    return UiAction::Consumed;
                 }
                 KeyCode::Esc if modifiers.is_empty() => {
-                    emit(UiEvent::ChatSwitchRequested);
                     self.is_follow = false;
-                    return true;
+
+                    return UiAction::ChatQuit;
                 }
                 KeyCode::Tab | KeyCode::BackTab => {
                     self.is_follow = false;
-                    return false;
+                    return UiAction::Unhandled;
                 }
                 KeyCode::F(12) => {
                     // capture these events to prevent handling by input widget
-                    return false;
+                    return UiAction::Unhandled;
                 }
                 _ => {}
             },
             Event::Paste(text) => {
                 input_widget.insert_as_lines(text);
-                return true;
+                return UiAction::Consumed;
             }
             Event::FocusLost => {
                 self.is_follow = false;
-                return true;
+                return UiAction::Consumed;
             }
             Event::FocusGained if list_state.selected == messages_ids.len().checked_sub(1) => {
                 self.is_follow = true;
-                return true;
+                return UiAction::Consumed;
             }
             _ => {}
         }
 
         input_widget.input(event.clone());
 
-        true
+        UiAction::Consumed
     }
 
-    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiEvent)) {
+    fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiAction)) {
         let chat_compact_mode = state.app_ui_config.chat_compact_mode;
         let active_chat = state.active_chat.as_ref().expect_or_log("channel should be selected");
         let chat_state = state.chats.get(active_chat).expect_or_log("chat state should exists");
@@ -389,7 +392,7 @@ impl<'a> Screen for Messenger<'a> {
                 list_state.select(index);
 
                 if let Some(selected_id) = index.and_then(|i| chat_state.ids.get_index(i)) {
-                    emit(UiEvent::ChatMessageSelected(*active_chat, *selected_id));
+                    emit(UiAction::ChatSelectMessage(*active_chat, *selected_id));
                 }
             }
         }

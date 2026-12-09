@@ -72,60 +72,62 @@ pub struct AppGeneralConfig {
 }
 
 #[derive(Debug, Clone)]
-pub enum UiEvent {
-    ChatPurgeRequested(Chat),
-    ChatSelected(Chat),
-    ChatSwitchRequested,
+pub enum UiAction {
+    ChatPurge(Chat),
+    ChatSelect(Chat),
+    ChatQuit,
     ChatTopReached,
-    ChatPreviousMessagesLoadRequested,
-    ChatMessageSelected(Chat, Uuid),
-    ChatMessageSubmitted {
+    ChatLoadPreviousMessages,
+    ChatSelectMessage(Chat, Uuid),
+    ChatSubmitMessage {
         text: String,
         reply_id: Option<Uuid>,
     },
-    ChatReactionSubmitted {
+    ChatSubmitReaction {
         emoji: &'static Emoji,
         reply_id: Option<Uuid>,
     },
-    CopyToClipboardRequested(String),
-    DashboardLayoutSaveRequested(DashboardLayout),
-    DeviceRebootRequested,
-    DeviceRediscoverRequested,
-    DeviceRemoveRequested(Device),
-    DeviceSelected(Device),
-    DeviceShutdownRequested,
-    DeviceSubmitted(Device),
-    DirectChatRequested {
+    ClipboardCopy(String),
+    DashboardLayoutSave(DashboardLayout),
+    DeviceReboot,
+    DeviceRediscover,
+    DeviceRemove(Device),
+    DeviceSelect(Device),
+    DeviceShutdown,
+    DeviceSubmit(Device),
+    DirectChat {
         node_key: u32,
     },
-    DisconnectionRequested,
-    InitializationRequested,
-    NodeDeleteRequested {
+    Disconnect,
+    Initialize,
+    NodeDelete {
         node_key: u32,
     },
-    NodeInfoBroadcastRequested,
-    NodeInfoPopupCloseRequested,
-    NodeInfoPopupOpenRequested {
+    NodeInfoBroadcast,
+    NodeInfoPopupClose,
+    NodeInfoPopupOpen {
         node_key: u32,
     },
-    NodesFilterChanged {
+    NodesFilterChange {
         query: String,
     },
-    NodesSortByNextRequested,
-    NodesSortByPrevRequested,
-    SettingsFormCancelRequested,
-    SettingsFormItemSubmitted(&'static FormItem, FormValue),
-    SettingsFormResetRequested,
-    SettingsFormSaveRequested(FormId),
-    SettingsFormSavingCancelled(FormId),
-    SettingsFormSelected(FormId),
-    TabNextRequested,
-    TabPreviousRequested,
-    TracerouteRequested {
+    NodesSortByNext,
+    NodesSortByPrev,
+    SettingsFormCancel,
+    SettingsSubmitFormItem(&'static FormItem, FormValue),
+    SettingsResetForm,
+    SettingsSaveForm(FormId),
+    SettingsCancelFormSaving(FormId),
+    SettingsSelectForm(FormId),
+    TabSwitchToNext,
+    TabSwitchToPrevious,
+    Traceroute {
         node_key: u32,
     },
     TryingToQuit,
-    QuitRequested,
+    Quit,
+    Consumed,
+    Unhandled,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -1653,7 +1655,7 @@ pub enum FormItemKind {
     BitMask(Vec<FormBitMaskVariant>),
     Switch,
     Button(fn(&FormValue) -> FormValue),
-    Action(UiEvent),
+    Action(UiAction),
 }
 
 #[derive(Debug, Clone)]

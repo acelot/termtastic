@@ -8,7 +8,7 @@ use tokio_graceful_shutdown::SubsystemHandle;
 use crate::serde::{from_formdata, to_formdata};
 use crate::types::{
     AppGeneralConfig, AppUiConfig, Channel, ConnectionState, FormData, FormDataContext, FormId, FormValue, NodeUser,
-    PositionConfigWithPosition, SettingsFormState, SettingsItem, Toast, UiEvent,
+    PositionConfigWithPosition, SettingsFormState, SettingsItem, Toast, UiAction,
 };
 use crate::{
     meshtastic::types::{CommandToMeshtastic, DecodedMeshPacketApp, MeshPacket, MeshtasticEvent},
@@ -18,7 +18,7 @@ use crate::{
 static VERSION_REQ_GT_2_8: LazyLock<semver::VersionReq> = LazyLock::new(|| semver::VersionReq::parse("^2.8").unwrap());
 
 pub struct SettingsService {
-    ui_event_rx: broadcast::Receiver<UiEvent>,
+    ui_action_rx: broadcast::Receiver<UiAction>,
     state_rx: watch::Receiver<State>,
     state_action_tx: mpsc::UnboundedSender<StateAction>,
     stored_action_rx: broadcast::Receiver<StateAction>,
@@ -28,7 +28,7 @@ pub struct SettingsService {
 
 impl SettingsService {
     pub fn new(
-        ui_event_rx: broadcast::Receiver<UiEvent>,
+        ui_action_rx: broadcast::Receiver<UiAction>,
         state_rx: watch::Receiver<State>,
         state_action_tx: mpsc::UnboundedSender<StateAction>,
         stored_action_rx: broadcast::Receiver<StateAction>,
@@ -36,7 +36,7 @@ impl SettingsService {
         meshtastic_event_rx: broadcast::Receiver<MeshtasticEvent>,
     ) -> Self {
         Self {
-            ui_event_rx,
+            ui_action_rx,
             state_rx,
             state_action_tx,
             stored_action_rx,
@@ -49,7 +49,7 @@ impl SettingsService {
         loop {
             tokio::select! {
                 event = self.stored_action_rx.recv() => self.handle_stored_action(event),
-                event = self.ui_event_rx.recv() => self.handle_ui_event(event),
+                event = self.ui_action_rx.recv() => self.handle_ui_event(event),
                 event = self.meshtastic_event_rx.recv() => self.handle_meshtastic_event(event),
                 _ = subsys.on_shutdown_requested() => {
                     tracing::info!("shutdown");
@@ -126,23 +126,23 @@ impl SettingsService {
         }
     }
 
-    fn handle_ui_event(&self, event: Result<UiEvent, broadcast::error::RecvError>) {
+    fn handle_ui_event(&self, event: Result<UiAction, broadcast::error::RecvError>) {
         match event {
             Ok(app_event) => match app_event {
-                UiEvent::SettingsFormSelected(id) => {
+                UiAction::SettingsSelectForm(id) => {
                     self.start_config_loading(id);
                 }
-                UiEvent::SettingsFormCancelRequested => {
+                UiAction::SettingsFormCancel => {
                     let _ = self.state_action_tx.send(StateAction::SettingsFormClose);
                 }
-                UiEvent::SettingsFormResetRequested => {
+                UiAction::SettingsResetForm => {
                     let _ = self.state_action_tx.send(StateAction::SettingsFormReset);
 
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::normal("the data was reset")));
                 }
-                UiEvent::SettingsFormSaveRequested(form_id) => {
+                UiAction::SettingsSaveForm(form_id) => {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::normal("saving...")));
@@ -159,7 +159,7 @@ impl SettingsService {
                             .send(StateAction::SettingsFormSavingFailed { id: form_id });
                     }
                 }
-                UiEvent::SettingsFormSavingCancelled(form_id) => {
+                UiAction::SettingsCancelFormSaving(form_id) => {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::warning("saving cancelled")));
@@ -168,7 +168,7 @@ impl SettingsService {
                         .state_action_tx
                         .send(StateAction::SettingsFormSavingFailed { id: form_id });
                 }
-                UiEvent::SettingsFormItemSubmitted(form_item, value) => {
+                UiAction::SettingsSubmitFormItem(form_item, value) => {
                     let _ = self.state_action_tx.send(StateAction::SettingsFormValueSet {
                         key: form_item.key.clone(),
                         value,
