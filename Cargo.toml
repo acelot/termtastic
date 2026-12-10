@@ -53,7 +53,10 @@ ordermap = { version = "1.2", features = ["serde"] }
 paste = { version = "1.0" }
 rand = "0.10.4"
 ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
-ratatui-image = { version = "13.0.0-rc.0", features = ["chafa-static"] }
+ratatui-image = { version = "13.0.0-rc.0", default-features = false, features = [
+    "image-defaults",
+    "crossterm",
+] }
 ratatui-textarea = { version = "0.9.5" }
 regex = { version = "1.13" }
 reqwest = { version = "0.12", default-features = false, features = [
