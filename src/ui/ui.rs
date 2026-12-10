@@ -43,6 +43,7 @@ impl<'a> Ui<'a> {
     pub async fn run(&mut self, subsys: &mut SubsystemHandle) -> anyhow::Result<()> {
         let supports_keyboard_enhancement = supports_keyboard_enhancement().unwrap_or(false);
         let mut terminal = setup_terminal(supports_keyboard_enhancement)?;
+        crate::ui::image::init_picker();
 
         self.redraw(&mut terminal)?;
 

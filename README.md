@@ -86,6 +86,7 @@
 
 - Chat list (channels and direct messages)
 - Multiline message support
+- MCOimg V3 (`im3:`) images render support
 - Reply to messages
 - Reactions with emoji
 - Node list with filtering and sorting

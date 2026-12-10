@@ -1,8 +1,13 @@
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, MouseEvent, MouseEventKind};
+use image::{DynamicImage, RgbaImage};
 use ratatui::{
     layout::*,
     prelude::*,
     widgets::{Block, BorderType, Borders, Padding, Paragraph, Widget, Wrap},
+};
+use ratatui_image::{
+    Resize,
+    sliced::{SignedPosition, SlicedImage, SlicedProtocol},
 };
 use tracing_unwrap::OptionExt;
 use tui_scrollview::{ScrollView, ScrollViewState, ScrollbarVisibility};
@@ -22,9 +27,85 @@ use crate::{
 pub struct MessageInfoWidgetState {
     scroll_view_state: ScrollViewState,
     reactions_list_state: ListState,
+    images: Option<MessageImagesState>,
 }
 
+#[derive(Default)]
+struct MessageImagesState {
+    message_id: Uuid,
+    images: Vec<MessageImageState>,
+}
+
+struct MessageImageState {
+    image: RgbaImage,
+    sliced: Option<(Size, SlicedProtocol)>,
+}
+
+const IMAGE_MAX_WIDTH: u16 = 30;
+const IMAGE_MAX_HEIGHT: u16 = 15;
+
 impl MessageInfoWidgetState {
+    fn ensure_images(&mut self, message_id: Uuid, text: &str, max_size: Size) -> Vec<Size> {
+        if max_size.width == 0 || max_size.height == 0 {
+            return Vec::new();
+        }
+
+        let Some(picker) = crate::ui::image::picker() else {
+            return Vec::new();
+        };
+
+        if self.images.as_ref().is_none_or(|state| state.message_id != message_id) {
+            self.images = Some(MessageImagesState {
+                message_id,
+                images: crate::ui::image::decode_images(text)
+                    .into_iter()
+                    .map(|image| MessageImageState { image, sliced: None })
+                    .collect(),
+            });
+        }
+
+        let Some(state) = self.images.as_mut() else {
+            return Vec::new();
+        };
+
+        state.images.retain_mut(|image_state| {
+            if image_state.sliced.as_ref().is_none_or(|(size, _)| *size != max_size) {
+                let resize = Resize::Scale(None);
+                let image = DynamicImage::ImageRgba8(image_state.image.clone());
+                let fitted = resize.size_for(&image, picker.font_size(), max_size);
+
+                if fitted.width == 0 || fitted.height == 0 {
+                    return false;
+                }
+
+                let image = resize.resize(&image, picker.font_size(), fitted, None);
+
+                match SlicedProtocol::new_with_resize(picker, image, fitted, Resize::Fit(None)) {
+                    Ok(sliced) => image_state.sliced = Some((max_size, sliced)),
+                    Err(error) => {
+                        tracing::warn!("failed to prepare MCOimg image: {error}");
+                        return false;
+                    }
+                }
+            }
+
+            true
+        });
+
+        state
+            .images
+            .iter()
+            .filter_map(|image_state| image_state.sliced.as_ref().map(|(_, sliced)| sliced.size()))
+            .collect()
+    }
+
+    fn image_sliced(&self) -> impl Iterator<Item = &SlicedProtocol> + '_ {
+        self.images
+            .iter()
+            .flat_map(|state| state.images.iter())
+            .filter_map(|image_state| image_state.sliced.as_ref().map(|(_, sliced)| sliced))
+    }
+
     pub fn handle_event(&mut self, event: Event) -> MessageInfoWidgetEvent {
         match event {
             Event::Key(KeyEvent {
@@ -108,6 +189,16 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
         let message_paragraph_height = message_paragraph.as_ref().line_count(block_area.width - 2) as u16;
 
+        let image_sizes = state.ensure_images(
+            self.data.message.id,
+            &self.data.message.text,
+            Size::new(
+                block_area.width.saturating_sub(2).min(IMAGE_MAX_WIDTH),
+                IMAGE_MAX_HEIGHT,
+            ),
+        );
+
+        let images_height: u16 = image_sizes.iter().map(|size| 2 + size.height).sum();
         let has_reactions = !self.data.reactions.is_empty();
 
         let content_size = Size::new(
@@ -120,6 +211,7 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
                 },
                 1,                        // message header
                 message_paragraph_height, // message
+                images_height,            // gap + header + image for every image
                 if has_reactions {
                     1 + 1 + self.data.reactions.len() as u16 // gap + header + reactions
                 } else {
@@ -146,6 +238,7 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
             _,
             message_header_area,
             message_area,
+            images_area,
             _,
             reactions_header_area,
             reactions_area,
@@ -160,6 +253,7 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
             Constraint::Length(if replying_message_paragraph_height > 0 { 1 } else { 0 }), // gap
             Constraint::Length(1),                                                         // message header
             Constraint::Length(message_paragraph_height),                                  // message
+            Constraint::Length(images_height),                                             // images
             Constraint::Length(if has_reactions { 1 } else { 0 }),                         // gap
             Constraint::Length(if has_reactions { 1 } else { 0 }),                         // reactions header
             Constraint::Length(self.data.reactions.len() as u16),                          // reactions
@@ -229,6 +323,28 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
         scroll_view.render_widget(message_paragraph, message_area);
 
+        // images
+        let image_areas = Layout::vertical(image_sizes.iter().flat_map(|size| {
+            [
+                Constraint::Length(1),           // gap
+                Constraint::Length(1),           // image header
+                Constraint::Length(size.height), // image
+            ]
+        }))
+        .split(images_area);
+
+        let image_count = image_sizes.len();
+
+        for index in 0..image_count {
+            let header = if image_count > 1 {
+                format!("IM3 DECODED IMAGE {}/{}", index + 1, image_count)
+            } else {
+                "IM3 DECODED IMAGE".to_owned()
+            };
+
+            scroll_view.render_widget(Span::from(header).magenta(), image_areas[index * 3 + 1]);
+        }
+
         // reactions
         if has_reactions {
             scroll_view.render_widget(Span::from("REACTIONS ").magenta(), reactions_header_area);
@@ -270,6 +386,24 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
         // final render
         scroll_view.render(block_area, buf, &mut state.scroll_view_state);
+
+        // images render
+        let offset = state.scroll_view_state.offset();
+        let viewport = Rect {
+            width: content_size.width,
+            ..block_area
+        };
+
+        for (index, sliced) in state.image_sliced().enumerate() {
+            let image_area = image_areas[index * 3 + 2];
+
+            let position = SignedPosition {
+                x: (i32::from(image_area.x) - i32::from(offset.x)).clamp(i16::MIN.into(), i16::MAX.into()) as i16,
+                y: (i32::from(image_area.y) - i32::from(offset.y)).clamp(i16::MIN.into(), i16::MAX.into()) as i16,
+            };
+
+            SlicedImage::new(sliced, position).render(viewport, buf);
+        }
     }
 }
 

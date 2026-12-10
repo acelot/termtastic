@@ -173,7 +173,7 @@ fn get_text_paragraph<'a>(
 
     let mut is_first = true;
 
-    for line in message.text.to_hyperlinked_lines() {
+    for line in message.text.strip_images().to_hyperlinked_lines() {
         if !is_first {
             spans.push(Span::from("⏎").dim());
         }

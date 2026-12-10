@@ -19,8 +19,11 @@ use std::ops::Add;
 use std::sync::LazyLock;
 use tui_widget_list::ListState;
 
-use crate::types::{ChannelRole, Chat, HopsSnrRssiAware, Message, Node};
 use crate::{state::State, types::DeliveryState};
+use crate::{
+    types::{ChannelRole, Chat, HopsSnrRssiAware, Message, Node},
+    ui::image::replace_images,
+};
 
 static NEWLINE_REGEX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\r?\n|\r").unwrap());
 
@@ -145,11 +148,12 @@ impl ModemPresetExt for config::lo_ra_config::ModemPreset {
 }
 
 pub trait StringExt {
-    fn to_hyperlinked_lines(&self) -> Vec<Line<'_>>;
+    fn to_hyperlinked_lines(&self) -> Vec<Line<'static>>;
+    fn strip_images(&self) -> String;
 }
 
 impl StringExt for String {
-    fn to_hyperlinked_lines(&self) -> Vec<Line<'_>> {
+    fn to_hyperlinked_lines(&self) -> Vec<Line<'static>> {
         let mut result = Vec::new();
 
         for line in self.split('\n') {
@@ -161,21 +165,25 @@ impl StringExt for String {
                 let end = mat.end();
 
                 if start > last_end {
-                    spans.push(Span::raw(&line[last_end..start]).style(Style::new()));
+                    spans.push(Span::raw(line[last_end..start].to_owned()).style(Style::new()));
                 }
 
-                spans.push(Span::from(&line[start..end]).underlined().blue());
+                spans.push(Span::from(line[start..end].to_owned()).underlined().blue());
                 last_end = end;
             }
 
             if last_end < line.len() {
-                spans.push(Span::from(&line[last_end..]));
+                spans.push(Span::from(line[last_end..].to_owned()));
             }
 
             result.push(Line::from(spans));
         }
 
         result
+    }
+
+    fn strip_images(&self) -> String {
+        replace_images(self.as_str(), "im3:🖼️")
     }
 }
 

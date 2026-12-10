@@ -1,4 +1,5 @@
 pub mod helpers;
+pub mod image;
 pub mod logo;
 pub mod screen;
 pub mod widget;

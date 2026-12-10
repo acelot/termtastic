@@ -241,7 +241,7 @@ fn get_text_paragraph<'a>(message: &'a Message, replied_message: Option<&'a Mess
     let reply_line = replied_message
         .map(|msg| Line::from(vec!["“".to_span(), Span::from(msg.text_oneline()), "”".to_span()]).magenta());
 
-    let text_lines: Vec<Line<'_>> = message.text.to_hyperlinked_lines();
+    let text_lines = message.text.strip_images().to_hyperlinked_lines();
 
     Paragraph::new(reply_line.into_iter().chain(text_lines).collect::<Vec<Line<'_>>>()).wrap(Wrap { trim: false })
 }

@@ -239,20 +239,20 @@ impl<'a> Widget for ChannelWidget<'a> {
 
         let message_spans = match (self.chat, self.last_message_node, self.last_message) {
             (crate::types::Chat::Direct(_), _, Some(message)) => {
-                vec![Span::from(message.text_oneline()).fg(message_color)]
+                vec![Span::from(message.text_oneline().strip_images()).fg(message_color)]
             }
             (_, None, Some(message)) => {
                 vec![
                     short_name_to_span(&UNKNOWN_NODE, false),
                     Span::from(" "),
-                    Span::from(message.text_oneline()).fg(message_color),
+                    Span::from(message.text_oneline().strip_images()).fg(message_color),
                 ]
             }
             (_, Some(node), Some(message)) => {
                 vec![
                     short_name_to_span(node, self.is_last_message_node_my),
                     Span::from(" "),
-                    Span::from(message.text_oneline()).fg(message_color),
+                    Span::from(message.text_oneline().strip_images()).fg(message_color),
                 ]
             }
             (_, _, None) => {

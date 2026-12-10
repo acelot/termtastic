@@ -40,8 +40,10 @@ emojis = { version = "0.9.1" }
 etcetera = { version = "0.11.0" }
 futures = { version = "0.3.34" }
 hostaddr = { version = "1.1", features = ["serde"] }
+image = { version = "0.25", default-features = false }
 itertools = { version = "0.15.0" }
 jiff = { version = "0.2.46", features = ["serde"] }
+mcoimg-rs = { version = "0.2.0" }
 mdns-sd = { version = "0.22.1" }
 meshtastic = { git = "https://github.com/acelot/rust-meshtastic.git", rev = "0b51541", features = [
     "bluetooth-le",
@@ -51,6 +53,7 @@ ordermap = { version = "1.2", features = ["serde"] }
 paste = { version = "1.0" }
 rand = "0.10.4"
 ratatui = { version = "0.30.2", features = ["unstable-rendered-line-info"] }
+ratatui-image = { version = "13.0.0-rc.0", features = ["chafa-static"] }
 ratatui-textarea = { version = "0.9.5" }
 regex = { version = "1.13" }
 reqwest = { version = "0.12", default-features = false, features = [
