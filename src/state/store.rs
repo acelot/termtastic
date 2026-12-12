@@ -718,6 +718,10 @@ impl Store {
             }
             StateAction::NodeLastPositionSet(node_position) => {
                 self.state_tx.send_modify(|state| {
+                    if Some(node_position.node_key) == state.nodeinfo_key {
+                        state.nodeinfo_position.insert(0, node_position.clone());
+                    }
+
                     state.nodes_last_position.insert(node_position.node_key, node_position);
 
                     update_nodes_view(state);

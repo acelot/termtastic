@@ -126,6 +126,14 @@ impl ConnectionService {
 
                     self.discover_devices();
                 }
+                UiAction::DeviceNodeDbReset { preserve_favorites } => {
+                    let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
+
+                    let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::NodeDbReset {
+                        preserve_favorites,
+                        my_node_num,
+                    });
+                }
                 UiAction::DeviceReboot => {
                     let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
 
@@ -232,6 +240,18 @@ impl ConnectionService {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::error("reboot failed")));
+                }
+                MeshtasticEvent::NodeDbResetSent => {
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::normal("resetting node db...")));
+                }
+                MeshtasticEvent::NodeDbResetFailed(e) => {
+                    tracing::error!("node db reset failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("node db reset failed")));
                 }
                 MeshtasticEvent::ShutdownFailed => {
                     let _ = self

@@ -294,7 +294,7 @@ impl Screen for Packets {
                         "  ".repeat(caps[0].len() / 4)
                     })
                     .into_owned(),
-                MeshPacketVariant::Undecoded { error } => error.clone(),
+                MeshPacketVariant::Undecoded { data, error } => format!("UNDECODED: {}\n\n{:#?}", error, data),
                 MeshPacketVariant::Encrypted { data } => bytes_to_spaced_hex(data.as_slice()),
                 MeshPacketVariant::Empty => "<no data>".to_owned(),
             };
@@ -413,14 +413,20 @@ impl<'a> Widget for MeshPacketLogRecordWidget<'a> {
                 Span::from(data.portnum().as_str_name().replace("_APP", ""))
                     .blue()
                     .render(port_area, buf);
+
                 Span::from(format!("{:?}", app)).render(payload_area, buf);
             }
-            MeshPacketVariant::Undecoded { error } => {
-                Span::from("UNENCODED").red().render(port_area, buf);
-                Span::from(error).render(payload_area, buf);
+            MeshPacketVariant::Undecoded { data, error } => {
+                Span::from(data.portnum().as_str_name().replace("_APP", ""))
+                    .blue()
+                    .render(port_area, buf);
+
+                Line::from(vec![Span::from("UNDECODED:").red(), Span::from(" "), Span::from(error)])
+                    .render(payload_area, buf);
             }
             MeshPacketVariant::Encrypted { data } => {
                 Span::from("ENCRYPTED").yellow().render(port_area, buf);
+
                 Span::from(bytes_to_spaced_hex(data.as_slice()))
                     .dim()
                     .render(payload_area, buf);

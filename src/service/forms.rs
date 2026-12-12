@@ -1753,6 +1753,24 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 FormItemKind::Action(UiAction::DeviceShutdown),
             )
             .with_formatter(|_| "<SHUTDOWN>".to_owned()),
+            FormItem::new(
+                FormItemKey::None,
+                "Reset NodeDB",
+                Some("Purge the node database on the device. All nodes will be forgotten."),
+                FormItemKind::Action(UiAction::DeviceNodeDbReset {
+                    preserve_favorites: false,
+                }),
+            )
+            .with_formatter(|_| "<RESET>".to_owned()),
+            FormItem::new(
+                FormItemKey::None,
+                "Reset NodeDB (save favorites)",
+                Some("Purge the node database on the device, keeping favorite nodes."),
+                FormItemKind::Action(UiAction::DeviceNodeDbReset {
+                    preserve_favorites: true,
+                }),
+            )
+            .with_formatter(|_| "<RESET>".to_owned()),
         ]),
     );
 

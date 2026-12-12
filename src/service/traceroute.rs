@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use itertools::Itertools;
 use jiff::Timestamp;
-use meshtastic::protobufs::{from_radio, log_record, mesh_packet};
+use meshtastic::protobufs::{self, from_radio, log_record};
 use tokio::{
     sync::{broadcast, mpsc, watch},
     time,
@@ -10,7 +10,7 @@ use tokio::{
 use tokio_graceful_shutdown::SubsystemHandle;
 
 use crate::{
-    meshtastic::types::{CommandToMeshtastic, DecodedMeshPacketApp, MeshPacket, MeshtasticEvent},
+    meshtastic::types::{CommandToMeshtastic, DecodedMeshPacketApp, MeshPacket, MeshPacketVariant, MeshtasticEvent},
     state::{State, StateAction},
     types::{Toast, TracerouteItem, TracerouteState, UNKNOWN_NODE, UiAction},
 };
@@ -159,21 +159,13 @@ impl TracerouteService {
     }
 
     fn handle_mesh_packet(&mut self, MeshPacket { packet, variant }: MeshPacket) {
+        let my_node_key = self.state_rx.borrow().my_node_key;
+
         match variant {
-            crate::meshtastic::types::MeshPacketVariant::Decoded {
+            MeshPacketVariant::Decoded {
                 data,
                 app: DecodedMeshPacketApp::TracerouteApp(route_discovery),
-            } => {
-                if packet.transport_mechanism() == mesh_packet::TransportMechanism::TransportInternal {
-                    let _ = self.state_action_tx.send(StateAction::TracerouteStart {
-                        node_key: packet.to,
-                        message_id: packet.id,
-                        datetime: Timestamp::now(),
-                    });
-
-                    return;
-                };
-
+            } if Some(packet.to) == my_node_key => {
                 let route_towards: Vec<TracerouteItem> = route_discovery
                     .snr_towards
                     .into_iter()
@@ -195,6 +187,14 @@ impl TracerouteService {
                     route_back,
                 });
             }
+            MeshPacketVariant::Undecoded { data, .. } if Some(packet.from) == my_node_key
+                && data.portnum() == protobufs::PortNum::TracerouteApp => {
+                    let _ = self.state_action_tx.send(StateAction::TracerouteStart {
+                        node_key: packet.to,
+                        message_id: packet.id,
+                        datetime: Timestamp::now(),
+                    });
+                }
             _ => {}
         }
     }

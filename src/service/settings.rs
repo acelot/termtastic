@@ -278,6 +278,15 @@ impl SettingsService {
                         secs
                     ))));
                 }
+                Some(admin_message::PayloadVariant::NodedbReset(preserve_favorites)) => {
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success(if preserve_favorites {
+                            "node DB has been reset (favorites preserved)"
+                        } else {
+                            "node DB has been reset"
+                        })));
+                }
                 Some(admin_message::PayloadVariant::GetCannedMessageModuleMessagesResponse(messages)) => {
                     let _ = self
                         .state_action_tx

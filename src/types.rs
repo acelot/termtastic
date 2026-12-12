@@ -89,6 +89,9 @@ pub enum UiAction {
     },
     ClipboardCopy(String),
     DashboardLayoutSave(DashboardLayout),
+    DeviceNodeDbReset {
+        preserve_favorites: bool,
+    },
     DeviceReboot,
     DeviceRediscover,
     DeviceRemove(Device),
@@ -122,6 +125,15 @@ pub enum UiAction {
     },
     NodesSortByNext,
     NodesSortByPrev,
+    RequestNodeInfo {
+        node_key: u32,
+    },
+    RequestPosition {
+        node_key: u32,
+    },
+    RequestTelemetry {
+        node_key: u32,
+    },
     SettingsFormCancel,
     SettingsSubmitFormItem(&'static FormItem, FormValue),
     SettingsResetForm,

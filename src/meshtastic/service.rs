@@ -5,7 +5,6 @@ use meshtastic::{
     protobufs::{self, admin_message},
     types::{EncodedMeshPacketData, MeshChannel, NodeId},
 };
-use std::convert::Infallible;
 use std::time::Duration;
 use tokio::task::JoinHandle;
 use tokio::time::sleep;
@@ -193,6 +192,26 @@ impl MeshtasticService {
                 {
                     tracing::error!("ShutdownSeconds send failed: {:?}", e);
                     let _ = self.event_tx.send(MeshtasticEvent::ShutdownFailed);
+                }
+            }
+            CommandToMeshtastic::NodeDbReset {
+                preserve_favorites,
+                my_node_num,
+            } => {
+                match self
+                    .send_admin_message(
+                        my_node_num,
+                        admin_message::PayloadVariant::NodedbReset(preserve_favorites),
+                    )
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeDbResetSent);
+                    }
+                    Err(e) => {
+                        tracing::error!("NodedbReset send failed: {:?}", e);
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeDbResetFailed(e.to_string()));
+                    }
                 }
             }
             CommandToMeshtastic::ResumeRadio => {
@@ -435,20 +454,29 @@ impl MeshtasticService {
                     }
                 }
             }
-            CommandToMeshtastic::BroadcastNodeInfo { channel_id, user } => {
+            CommandToMeshtastic::BroadcastNodeInfo {
+                channel_id,
+                user,
+                my_node_num,
+            } => {
+                let mut packet_router = RetransmitPacketRouter {
+                    my_node_num,
+                    event_tx: &self.event_tx,
+                };
+
                 match self
                     .stream_api
                     .as_mut()
                     .expect_or_log("should be connected")
                     .send_mesh_packet(
-                        &mut NullPacketRouter {},
+                        &mut packet_router,
                         EncodedMeshPacketData::new(user.encode_to_vec()),
                         protobufs::PortNum::NodeinfoApp,
                         PacketDestination::Broadcast,
                         MeshChannel::from(channel_id),
                         false, // want_ack
                         false, // want_response
-                        false, // echo_response
+                        true,  // echo_response
                         None,  // reply_id
                         None,  // emoji
                     )
@@ -606,6 +634,108 @@ impl MeshtasticService {
                     }
                 };
             }
+            CommandToMeshtastic::RequestNodeInfo { node_num, my_node_num } => {
+                let mut packet_router = RetransmitPacketRouter {
+                    my_node_num,
+                    event_tx: &self.event_tx,
+                };
+
+                match self
+                    .stream_api
+                    .as_mut()
+                    .expect_or_log("should be connected")
+                    .send_mesh_packet(
+                        &mut packet_router,
+                        EncodedMeshPacketData::default(),
+                        protobufs::PortNum::NodeinfoApp,
+                        PacketDestination::Node(NodeId::new(node_num)),
+                        MeshChannel::from(0),
+                        false, // want_ack
+                        true,  // want_response
+                        true,  // echo_response
+                        None,  // reply_id
+                        None,  // emoji
+                    )
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::NodeInfoRequestSent);
+                    }
+                    Err(e) => {
+                        let _ = self
+                            .event_tx
+                            .send(MeshtasticEvent::NodeInfoRequestFailed(e.to_string()));
+                    }
+                };
+            }
+            CommandToMeshtastic::RequestPosition { node_num, my_node_num } => {
+                let mut packet_router = RetransmitPacketRouter {
+                    my_node_num,
+                    event_tx: &self.event_tx,
+                };
+
+                match self
+                    .stream_api
+                    .as_mut()
+                    .expect_or_log("should be connected")
+                    .send_mesh_packet(
+                        &mut packet_router,
+                        EncodedMeshPacketData::default(),
+                        protobufs::PortNum::PositionApp,
+                        PacketDestination::Node(NodeId::new(node_num)),
+                        MeshChannel::from(0),
+                        false, // want_ack
+                        true,  // want_response
+                        true,  // echo_response
+                        None,  // reply_id
+                        None,  // emoji
+                    )
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::PositionRequestSent);
+                    }
+                    Err(e) => {
+                        let _ = self
+                            .event_tx
+                            .send(MeshtasticEvent::PositionRequestFailed(e.to_string()));
+                    }
+                };
+            }
+            CommandToMeshtastic::RequestTelemetry { node_num, my_node_num } => {
+                let mut packet_router = RetransmitPacketRouter {
+                    my_node_num,
+                    event_tx: &self.event_tx,
+                };
+
+                match self
+                    .stream_api
+                    .as_mut()
+                    .expect_or_log("should be connected")
+                    .send_mesh_packet(
+                        &mut packet_router,
+                        EncodedMeshPacketData::default(),
+                        protobufs::PortNum::TelemetryApp,
+                        PacketDestination::Node(NodeId::new(node_num)),
+                        MeshChannel::from(0),
+                        false, // want_ack
+                        true,  // want_response
+                        true,  // echo_response
+                        None,  // reply_id
+                        None,  // emoji
+                    )
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::TelemetryRequestSent);
+                    }
+                    Err(e) => {
+                        let _ = self
+                            .event_tx
+                            .send(MeshtasticEvent::TelemetryRequestFailed(e.to_string()));
+                    }
+                };
+            }
             CommandToMeshtastic::RunTraceroute { node_num, my_node_num } => {
                 let mut packet_router = RetransmitPacketRouter {
                     my_node_num,
@@ -618,7 +748,7 @@ impl MeshtasticService {
                     .expect_or_log("should be connected")
                     .send_mesh_packet(
                         &mut packet_router,
-                        EncodedMeshPacketData::new(protobufs::RouteDiscovery::default().encode_to_vec()),
+                        EncodedMeshPacketData::default(),
                         protobufs::PortNum::TracerouteApp,
                         PacketDestination::Node(NodeId::new(node_num)),
                         MeshChannel::from(0),
@@ -737,22 +867,6 @@ impl MeshtasticService {
             .await?;
 
         Ok(())
-    }
-}
-
-struct NullPacketRouter {}
-
-impl PacketRouter<(), Infallible> for NullPacketRouter {
-    fn handle_packet_from_radio(&mut self, _packet: protobufs::FromRadio) -> Result<(), Infallible> {
-        Ok(())
-    }
-
-    fn handle_mesh_packet(&mut self, _packet: protobufs::MeshPacket) -> Result<(), Infallible> {
-        Ok(())
-    }
-
-    fn source_node_id(&self) -> NodeId {
-        NodeId::default()
     }
 }
 

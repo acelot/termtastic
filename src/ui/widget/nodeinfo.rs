@@ -70,7 +70,10 @@ impl NodeInfoTab {
 pub enum NodeInfoWidgetAction {
     Close,
     ClipboardCopy(String),
-    DirectChat(u32),
+    RequestNodeInfo,
+    RequestPosition,
+    RequestTelemetry,
+    DirectChat,
     NodeDelete,
     NodeToggleFavorite,
     NodeToggleIgnored,
@@ -219,7 +222,10 @@ impl NodeInfoWidgetState {
                     return NodeInfoWidgetAction::Consumed;
                 }
                 (NodeInfoTab::Info, KeyCode::F(2)) if modifiers.is_empty() => {
-                    return NodeInfoWidgetAction::DirectChat(context.node_key);
+                    return NodeInfoWidgetAction::DirectChat;
+                }
+                (NodeInfoTab::Info, KeyCode::Char('r')) if modifiers.is_empty() => {
+                    return NodeInfoWidgetAction::RequestNodeInfo;
                 }
                 (NodeInfoTab::Info, KeyCode::Char('с')) if modifiers.is_empty() => {
                     if let Some(user) = context.nodes.get(&context.node_key).and_then(|n| n.user.as_ref()) {
@@ -302,6 +308,9 @@ impl NodeInfoWidgetState {
                     self.position_popup = None;
                     return NodeInfoWidgetAction::Consumed;
                 }
+                (NodeInfoTab::Position, KeyCode::Char('r')) if modifiers.is_empty() => {
+                    return NodeInfoWidgetAction::RequestPosition;
+                }
                 (NodeInfoTab::Position, KeyCode::Char('c'))
                     if modifiers.is_empty() && self.position_popup.is_none() =>
                 {
@@ -317,6 +326,9 @@ impl NodeInfoWidgetState {
                             serde_json::to_string_pretty(item).unwrap_or("serialize failed".to_owned()),
                         );
                     }
+                }
+                (NodeInfoTab::Telemetry, KeyCode::Char('r')) if modifiers.is_empty() => {
+                    return NodeInfoWidgetAction::RequestTelemetry;
                 }
                 (NodeInfoTab::Telemetry, KeyCode::Char('c')) if modifiers.is_empty() => {
                     if let Some(item) = self
@@ -386,6 +398,7 @@ impl NodeInfoWidgetState {
                 )),
                 (!ctx.is_my_node).then_some(Hotkey::new("i", if ctx.is_ignored { "unignore" } else { "ignore" })),
                 (!ctx.is_my_node).then_some(Hotkey::new("m", if ctx.is_muted { "unmute" } else { "mute" })),
+                (!ctx.is_my_node).then_some(Hotkey::new("r", "request info")),
                 (!ctx.is_my_node).then_some(Hotkey::new("delete", "remove")),
                 Some(Hotkey::new("esc", "close")),
             ]
@@ -403,12 +416,26 @@ impl NodeInfoWidgetState {
             NodeInfoTab::Position if self.position_popup.is_some() => {
                 vec![Hotkey::new("c", "copy as JSON"), Hotkey::new("esc", "close")]
             }
-            NodeInfoTab::Position => vec![
-                Hotkey::new("enter", "expand"),
-                Hotkey::new("c", "copy coordinates"),
-                Hotkey::new("esc", "close"),
-            ],
-            NodeInfoTab::Telemetry => vec![Hotkey::new("c", "copy value"), Hotkey::new("esc", "close")],
+            NodeInfoTab::Position => {
+                let mut hotkeys = vec![Hotkey::new("enter", "expand"), Hotkey::new("c", "copy coordinates")];
+
+                if !ctx.is_my_node {
+                    hotkeys.push(Hotkey::new("r", "request position"));
+                }
+
+                hotkeys.push(Hotkey::new("esc", "close"));
+                hotkeys
+            }
+            NodeInfoTab::Telemetry => {
+                let mut hotkeys = vec![Hotkey::new("c", "copy value")];
+
+                if !ctx.is_my_node {
+                    hotkeys.push(Hotkey::new("r", "request telemetry"));
+                }
+
+                hotkeys.push(Hotkey::new("esc", "close"));
+                hotkeys
+            }
             _ => vec![],
         };
 

@@ -26,7 +26,10 @@ impl From<protobufs::MeshPacket> for MeshPacket {
                 },
                 Err(e) => MeshPacket {
                     packet,
-                    variant: MeshPacketVariant::Undecoded { error: e.to_string() },
+                    variant: MeshPacketVariant::Undecoded {
+                        data,
+                        error: e.to_string(),
+                    },
                 },
             },
             Some(mesh_packet::PayloadVariant::Encrypted(data)) => MeshPacket {
@@ -49,6 +52,7 @@ pub enum MeshPacketVariant {
         app: DecodedMeshPacketApp,
     },
     Undecoded {
+        data: protobufs::Data,
         error: String,
     },
     Encrypted {
@@ -107,69 +111,119 @@ impl TryFrom<(&protobufs::PortNum, &Vec<u8>)> for DecodedMeshPacketApp {
 
     fn try_from((portnum, data): (&protobufs::PortNum, &Vec<u8>)) -> Result<Self, Self::Error> {
         match portnum {
-            protobufs::PortNum::AdminApp => Ok(Self::AdminApp(protobufs::AdminMessage::decode(data.as_slice())?)),
+            protobufs::PortNum::AdminApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::AdminApp(protobufs::AdminMessage::decode(data.as_slice())?))
+            }
             protobufs::PortNum::AlertApp => Ok(Self::AlertApp(String::from_utf8(data.clone())?)),
             protobufs::PortNum::AtakForwarder => Ok(Self::AtakForwarder(data.clone())),
-            protobufs::PortNum::AtakPlugin => Ok(Self::AtakPlugin(protobufs::TakPacket::decode(data.as_slice())?)),
-            protobufs::PortNum::AtakPluginV2 => Ok(Self::AtakPluginV2(Box::new(protobufs::TakPacketV2::decode(
-                data.as_slice(),
-            )?))),
+            protobufs::PortNum::AtakPlugin => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::AtakPlugin(protobufs::TakPacket::decode(data.as_slice())?))
+            }
+            protobufs::PortNum::AtakPluginV2 => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::AtakPluginV2(Box::new(protobufs::TakPacketV2::decode(
+                    data.as_slice(),
+                )?)))
+            }
             protobufs::PortNum::AudioApp => Ok(Self::AudioApp(data.clone())),
             protobufs::PortNum::CayenneApp => Ok(Self::CayenneApp(data.clone())),
             protobufs::PortNum::DetectionSensorApp => Ok(Self::DetectionSensorApp(String::from_utf8(data.clone())?)),
             protobufs::PortNum::GroupalarmApp => Ok(Self::GroupalarmApp(data.clone())),
             protobufs::PortNum::IpTunnelApp => Ok(Self::IpTunnelApp(data.clone())),
-            protobufs::PortNum::KeyVerificationApp => Ok(Self::KeyVerificationApp(protobufs::KeyVerification::decode(
-                data.as_slice(),
-            )?)),
+            protobufs::PortNum::KeyVerificationApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::KeyVerificationApp(protobufs::KeyVerification::decode(
+                    data.as_slice(),
+                )?))
+            }
             protobufs::PortNum::LoraOtaApp => Ok(Self::LoraOtaApp(data.clone())),
             protobufs::PortNum::LorawanBridge => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
                 Ok(Self::LorawanBridge(protobufs::LoRaWanBridge::decode(data.as_slice())?))
             }
-            protobufs::PortNum::MapReportApp => Ok(Self::MapReportApp(protobufs::MapReport::decode(data.as_slice())?)),
+            protobufs::PortNum::MapReportApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::MapReportApp(protobufs::MapReport::decode(data.as_slice())?))
+            }
             protobufs::PortNum::MeshBeaconApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
                 Ok(Self::MeshBeaconApp(protobufs::MeshBeacon::decode(data.as_slice())?))
             }
             protobufs::PortNum::NeighborinfoApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
                 Ok(Self::NeighborinfoApp(protobufs::NeighborInfo::decode(data.as_slice())?))
             }
-            protobufs::PortNum::NodeinfoApp => Ok(Self::NodeinfoApp(protobufs::User::decode(data.as_slice())?)),
+            protobufs::PortNum::NodeinfoApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::NodeinfoApp(protobufs::User::decode(data.as_slice())?))
+            }
             protobufs::PortNum::NodeStatusApp => {
                 Ok(Self::NodeStatusApp(protobufs::StatusMessage::decode(data.as_slice())?))
             }
             protobufs::PortNum::PagingApp => Ok(Self::PagingApp(data.clone())),
-            protobufs::PortNum::PaxcounterApp => Ok(Self::PaxcounterApp(protobufs::Paxcount::decode(data.as_slice())?)),
-            protobufs::PortNum::PositionApp => Ok(Self::PositionApp(protobufs::Position::decode(data.as_slice())?)),
-            protobufs::PortNum::PowerstressApp => Ok(Self::PowerstressApp(protobufs::PowerStressMessage::decode(
-                data.as_slice(),
-            )?)),
+            protobufs::PortNum::PaxcounterApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::PaxcounterApp(protobufs::Paxcount::decode(data.as_slice())?))
+            }
+            protobufs::PortNum::PositionApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::PositionApp(protobufs::Position::decode(data.as_slice())?))
+            }
+            protobufs::PortNum::PowerstressApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::PowerstressApp(protobufs::PowerStressMessage::decode(
+                    data.as_slice(),
+                )?))
+            }
             protobufs::PortNum::PrivateApp => Ok(Self::PrivateApp(data.clone())),
             protobufs::PortNum::RangeTestApp => Ok(Self::RangeTestApp(String::from_utf8(data.clone())?)),
-            protobufs::PortNum::RemoteHardwareApp => Ok(Self::RemoteHardwareApp(protobufs::HardwareMessage::decode(
-                data.as_slice(),
-            )?)),
+            protobufs::PortNum::RemoteHardwareApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::RemoteHardwareApp(protobufs::HardwareMessage::decode(
+                    data.as_slice(),
+                )?))
+            }
             protobufs::PortNum::RemoteShellApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
                 Ok(Self::RemoteShellApp(protobufs::RemoteShell::decode(data.as_slice())?))
             }
             protobufs::PortNum::ReplyApp => Ok(Self::ReplyApp(String::from_utf8(data.clone())?)),
             protobufs::PortNum::ReticulumTunnelApp => Ok(Self::ReticulumTunnelApp(data.clone())),
-            protobufs::PortNum::RoutingApp => Ok(Self::RoutingApp(protobufs::Routing::decode(data.as_slice())?)),
+            protobufs::PortNum::RoutingApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::RoutingApp(protobufs::Routing::decode(data.as_slice())?))
+            }
             protobufs::PortNum::SerialApp => Ok(Self::SerialApp(data.clone())),
             protobufs::PortNum::SimulatorApp => Ok(Self::SimulatorApp(data.clone())),
-            protobufs::PortNum::StoreForwardApp => Ok(Self::StoreForwardApp(protobufs::StoreAndForward::decode(
-                data.as_slice(),
-            )?)),
-            protobufs::PortNum::StoreForwardPlusplusApp => Ok(Self::StoreForwardPlusplusApp(
-                protobufs::StoreForwardPlusPlus::decode(data.as_slice())?,
-            )),
-            protobufs::PortNum::TelemetryApp => Ok(Self::TelemetryApp(protobufs::Telemetry::decode(data.as_slice())?)),
+            protobufs::PortNum::StoreForwardApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::StoreForwardApp(protobufs::StoreAndForward::decode(
+                    data.as_slice(),
+                )?))
+            }
+            protobufs::PortNum::StoreForwardPlusplusApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::StoreForwardPlusplusApp(protobufs::StoreForwardPlusPlus::decode(
+                    data.as_slice(),
+                )?))
+            }
+            protobufs::PortNum::TelemetryApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::TelemetryApp(protobufs::Telemetry::decode(data.as_slice())?))
+            }
             protobufs::PortNum::TextMessageApp => Ok(Self::TextMessageApp(String::from_utf8(data.clone())?)),
             protobufs::PortNum::TextMessageCompressedApp => Ok(Self::TextMessageCompressedApp(data.clone())),
             protobufs::PortNum::TracerouteApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
                 Ok(Self::TracerouteApp(protobufs::RouteDiscovery::decode(data.as_slice())?))
             }
             protobufs::PortNum::UnknownApp => Ok(Self::UnknownApp(data.clone())),
-            protobufs::PortNum::WaypointApp => Ok(Self::WaypointApp(protobufs::Waypoint::decode(data.as_slice())?)),
+            protobufs::PortNum::WaypointApp => {
+                anyhow::ensure!(!data.is_empty(), "PortNum payload is empty");
+                Ok(Self::WaypointApp(protobufs::Waypoint::decode(data.as_slice())?))
+            }
             protobufs::PortNum::ZpsApp => Ok(Self::ZpsApp(data.clone())),
             protobufs::PortNum::Max => unreachable!(),
         }
@@ -207,6 +261,14 @@ pub enum MeshtasticEvent {
     NodeUnignoreFailed(String),
     NodeToggleMutedAccepted(u32),
     NodeToggleMutedFailed(String),
+    NodeDbResetSent,
+    NodeDbResetFailed(String),
+    NodeInfoRequestSent,
+    NodeInfoRequestFailed(String),
+    PositionRequestSent,
+    PositionRequestFailed(String),
+    TelemetryRequestSent,
+    TelemetryRequestFailed(String),
     TracerouteStarted,
     TracerouteFailed(String),
     RebootFailed,
@@ -236,6 +298,10 @@ pub enum CommandToMeshtastic {
         secs: i32,
         my_node_num: u32,
     },
+    NodeDbReset {
+        preserve_favorites: bool,
+        my_node_num: u32,
+    },
     SendBroadcastTextMessage {
         channel_id: u32,
         reply_packet_id: Option<u32>,
@@ -251,6 +317,7 @@ pub enum CommandToMeshtastic {
     BroadcastNodeInfo {
         channel_id: u32,
         user: meshtastic::protobufs::User,
+        my_node_num: u32,
     },
     SaveConfig {
         form_id: FormId,
@@ -309,6 +376,18 @@ pub enum CommandToMeshtastic {
     },
     SetPosition {
         position: Option<meshtastic::protobufs::Position>,
+        my_node_num: u32,
+    },
+    RequestNodeInfo {
+        node_num: u32,
+        my_node_num: u32,
+    },
+    RequestPosition {
+        node_num: u32,
+        my_node_num: u32,
+    },
+    RequestTelemetry {
+        node_num: u32,
         my_node_num: u32,
     },
 }

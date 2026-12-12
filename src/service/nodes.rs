@@ -104,9 +104,11 @@ impl NodesService {
                         }
                     };
 
-                    let _ = self
-                        .meshtastic_command_tx
-                        .send(CommandToMeshtastic::BroadcastNodeInfo { channel_id: 0, user });
+                    let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::BroadcastNodeInfo {
+                        channel_id: 0,
+                        user,
+                        my_node_num: my_node.key,
+                    });
                 }
                 UiAction::NodeInfoPopupOpen { node_key } => {
                     let _ = self.state_action_tx.send(StateAction::NodeInfoKeySet { node_key });
@@ -164,6 +166,30 @@ impl NodesService {
                         my_node_num,
                     });
                 }
+                UiAction::RequestNodeInfo { node_key } => {
+                    let my_node_num = state.my_node_key.expect("should be Some");
+
+                    let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::RequestNodeInfo {
+                        node_num: node_key,
+                        my_node_num,
+                    });
+                }
+                UiAction::RequestPosition { node_key } => {
+                    let my_node_num = state.my_node_key.expect("should be Some");
+
+                    let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::RequestPosition {
+                        node_num: node_key,
+                        my_node_num,
+                    });
+                }
+                UiAction::RequestTelemetry { node_key } => {
+                    let my_node_num = state.my_node_key.expect("should be Some");
+
+                    let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::RequestTelemetry {
+                        node_num: node_key,
+                        my_node_num,
+                    });
+                }
                 _ => {}
             },
             Err(broadcast::error::RecvError::Lagged(n)) => {
@@ -189,6 +215,42 @@ impl NodesService {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::error("NodeInfo broadcast failed")));
+                }
+                MeshtasticEvent::NodeInfoRequestSent => {
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success("node info request sent")));
+                }
+                MeshtasticEvent::NodeInfoRequestFailed(e) => {
+                    tracing::error!("node info request failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("node info request failed")));
+                }
+                MeshtasticEvent::PositionRequestSent => {
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success("position request sent")));
+                }
+                MeshtasticEvent::PositionRequestFailed(e) => {
+                    tracing::error!("position request failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("position request failed")));
+                }
+                MeshtasticEvent::TelemetryRequestSent => {
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::success("telemetry request sent")));
+                }
+                MeshtasticEvent::TelemetryRequestFailed(e) => {
+                    tracing::error!("telemetry request failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("telemetry request failed")));
                 }
                 MeshtasticEvent::NodeRemoveAccepted => {
                     let _ = self
@@ -349,9 +411,11 @@ impl NodesService {
             let _ = self.state_action_tx.send(StateAction::NodeInit((&packet).into()));
         }
 
+        let my_node_key = self.state_rx.borrow().my_node_key;
+
         match variant {
             MeshPacketVariant::Decoded { app, .. } => match app {
-                DecodedMeshPacketApp::NodeinfoApp(user) => {
+                DecodedMeshPacketApp::NodeinfoApp(user) if Some(packet.from) != my_node_key => {
                     match Node::try_from((&packet, &user)) {
                         Ok(node) => {
                             let _ = self.state_action_tx.send(StateAction::NodeUpdate(node));
