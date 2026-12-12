@@ -295,7 +295,7 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
         // message
         let message_header_area_h =
-            Layout::horizontal([Constraint::Fill(1), Constraint::Length(14), Constraint::Length(17)])
+            Layout::horizontal([Constraint::Fill(1), Constraint::Length(16), Constraint::Length(17)])
                 .split(message_header_area);
 
         scroll_view.render_widget(
@@ -475,7 +475,7 @@ impl<'a> Widget for ReactionWidget<'a> {
         let [emoji_area, node_area, hops_area, date_area] = Layout::horizontal([
             Constraint::Length(5),
             Constraint::Fill(1),
-            Constraint::Length(14),
+            Constraint::Length(16),
             Constraint::Length(17),
         ])
         .areas(area);

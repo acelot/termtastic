@@ -92,7 +92,7 @@ impl<'a> Widget for CompactMessageWidget<'a> {
 
         self.message_paragraph.render(message_area, buf);
         self.hops_line.render(hops_area, buf);
-        Span::from(" · ").dim().render(gap_area, buf);
+        Span::from(" · ").dark_gray().dim().render(gap_area, buf);
         self.datetime_line.render(datetime_area, buf);
     }
 }

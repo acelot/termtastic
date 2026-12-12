@@ -28,39 +28,48 @@
 
 <table>
   <tr>
-    <td><img width="774" height="548" alt="channels" src="https://github.com/user-attachments/assets/81eda371-dcc3-4e9c-8316-aca3fac95335" /></td>
-    <td><img width="774" height="548" alt="chat" src="https://github.com/user-attachments/assets/516d0212-b797-4e30-857d-944626f7f0f7" /></td>
+    <td><img width="725" height="561" alt="chats" src="https://github.com/user-attachments/assets/f15edbae-2498-42b1-875d-0f63adc53097" /></td>
+    <td><img width="725" height="561" alt="messenger" src="https://github.com/user-attachments/assets/669ab39b-0d9a-4d43-bfc5-deb4a7b2b89e" /></td>
   </tr>
   <tr>
-    <td><img width="774" height="548" alt="message_info" src="https://github.com/user-attachments/assets/0b1b662c-8c90-4e38-9e22-ebc3e41db57c" /></td>
-    <td><img width="774" height="548" alt="emoji" src="https://github.com/user-attachments/assets/b7567185-2b01-4640-aa87-02cce8359d2e" /></td>
+    <td><img width="725" height="561" alt="messenger_compact" src="https://github.com/user-attachments/assets/94df0258-2560-4b60-b3a3-9a3223211102" /></td>
+    <td><img width="725" height="561" alt="multiline" src="https://github.com/user-attachments/assets/1fbccb4c-bebc-495b-b083-8ed2a80fd760" /></td>
   </tr>
   <tr>
-    <td><img width="774" height="548" alt="multiline" src="https://github.com/user-attachments/assets/69809b69-0cd0-4281-b41a-7a3ed7f0b153" /></td>
-    <td><img width="774" height="548" alt="settings" src="https://github.com/user-attachments/assets/cf328adb-4028-4a0a-9fdb-de32dfaa2535" /></td>
+    <td><img width="725" height="561" alt="message_info" src="https://github.com/user-attachments/assets/43293bda-feb3-4e71-83f0-c1fa4e8f89df" /></td>
+    <td><img width="725" height="561" alt="emoji_selector" src="https://github.com/user-attachments/assets/09fd3e3d-f803-40a9-b71d-5feb9bc8269f" /></td>
   </tr>
   <tr>
-    <td><img width="774" height="548" alt="nodes" src="https://github.com/user-attachments/assets/8016640f-1b3b-4b09-8632-b74b46397b6b" /></td>
-    <td><img width="774" height="548" alt="filters" src="https://github.com/user-attachments/assets/990bd4bd-4fe7-4975-a381-f6da885be0ab" /></td>
+    <td><img width="725" height="561" alt="im3" src="https://github.com/user-attachments/assets/039c29e2-c1c8-4650-81ef-1dc6bceabd73" /></td>
+    <td><img width="725" height="561" alt="nodes" src="https://github.com/user-attachments/assets/a6c129de-2e77-4f67-8a5a-ddc07563d871" /></td>
   </tr>
   <tr>
-    <td><img width="774" height="548" alt="node_info" src="https://github.com/user-attachments/assets/2871b8d5-6adb-4b95-a07f-aa08f6525f95" /></td>
-    <td><img width="774" height="548" alt="traceroute_popup" src="https://github.com/user-attachments/assets/a9de448a-405c-421c-9d17-de7c21996396" /></td>
+    <td><img width="725" height="561" alt="nodes_compact" src="https://github.com/user-attachments/assets/d5600489-2bad-4797-9ec0-fb3c099bedff" /></td>
+    <td><img width="725" height="561" alt="nodes_help" src="https://github.com/user-attachments/assets/84145020-90ce-4d20-aa13-247742a890c8" /></td>
   </tr>
   <tr>
-    <td><img width="774" height="548" alt="position" src="https://github.com/user-attachments/assets/9584f221-bc1f-42d1-a8f1-923eff2e0621" /></td>
-    <td><img width="774" height="548" alt="telemetry" src="https://github.com/user-attachments/assets/76851de4-8589-471d-bab6-879ab376655e" /></td>
+    <td><img width="725" height="561" alt="nodeinfo" src="https://github.com/user-attachments/assets/0b9faa69-56c5-4e0c-a32d-5456698a394e" /></td>
+    <td><img width="725" height="561" alt="traceroute" src="https://github.com/user-attachments/assets/dd1c3567-a460-4d89-97de-17ee724abe91" /></td>
   </tr>
   <tr>
-    <td><img width="774" height="548" alt="connection" src="https://github.com/user-attachments/assets/3bcae127-33c2-4d00-953b-855776b3744b" /></td>
-    <td><img width="774" height="548" alt="device_discovery" src="https://github.com/user-attachments/assets/cb138dd9-ee56-4ce3-b3c5-26fa6f6613dc" /></td>
+    <td><img width="725" height="561" alt="position" src="https://github.com/user-attachments/assets/d1622ffa-99e9-40c9-8130-17682f38683c" /></td>
+    <td><img width="725" height="561" alt="telemetry" src="https://github.com/user-attachments/assets/f7701fe9-0535-458d-9fa4-c7d96681df8e" /></td>
   </tr>
   <tr>
-    <td colspan="2"><img width="885" height="677" alt="dashboard" src="https://github.com/user-attachments/assets/52e9ba9d-3334-4acf-a393-07028d3dcc6f" /></td>
+    <td><img width="725" height="561" alt="settings_lora" src="https://github.com/user-attachments/assets/bdd6a30c-5322-426d-ba5f-1ad254d7b7fd" /></td>
+    <td><img width="725" height="561" alt="settings_channels" src="https://github.com/user-attachments/assets/11e40c28-7e3d-408e-a681-17013bedae75" /></td>
   </tr>
   <tr>
-    <td><img width="774" height="548" alt="logs" src="https://github.com/user-attachments/assets/6a806f9b-be6b-4d34-ac29-48a4210305c8" /></td>
-    <td><img width="774" height="548" alt="log_expanded" src="https://github.com/user-attachments/assets/cbd68ef7-4eca-4d13-9f80-ed8333f1e5b8" /></td>
+    <td><img width="725" height="561" alt="dashboard" src="https://github.com/user-attachments/assets/df9f7320-9953-40ac-9069-6f890b950628" /></td>
+    <td><img width="725" height="561" alt="dashboard_editor" src="https://github.com/user-attachments/assets/008865d1-5501-49f8-bb01-5b32a9e1063d" /></td>
+  </tr>
+  <tr>
+    <td><img width="725" height="561" alt="packets" src="https://github.com/user-attachments/assets/c3fd061d-ab43-4026-8952-9c196fde5a30" /></td>
+    <td><img width="725" height="561" alt="packets_expanded" src="https://github.com/user-attachments/assets/f3798779-4200-4afb-8d3e-a284808efda2" /></td>
+  </tr>
+  <tr>
+    <td><img width="725" height="561" alt="connection" src="https://github.com/user-attachments/assets/15be2b11-5706-4c0b-bf43-5196661f4ed4" /></td>
+    <td><img width="725" height="561" alt="logs" src="https://github.com/user-attachments/assets/bbe8847d-1fa0-4d3c-bb57-2b6511907c09" /></td>
   </tr>
 </table>
 
