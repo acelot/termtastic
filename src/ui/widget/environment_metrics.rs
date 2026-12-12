@@ -64,6 +64,9 @@ impl Widget for EnvironmentMetricsWidget {
         let [top_left_area, top_right_area] =
             Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(top_area);
 
+        let [bottom_left_area, bottom_right_area] =
+            Layout::horizontal([Constraint::Fill(1), Constraint::Fill(1)]).areas(bottom_area);
+
         let [_, temp_area, _] = Layout::horizontal([
             Constraint::Min(0),
             Constraint::Length(num_widget_width),
@@ -90,9 +93,28 @@ impl Widget for EnvironmentMetricsWidget {
 
         num_widget.render(temp_area, buf);
 
-        Line::from(Span::from("°C").dark_gray())
-            .centered()
-            .render(bottom_area, buf);
+        Line::from(Span::from("°C").dark_gray()).render(bottom_left_area, buf);
+
+        if let Some(iaq) = self.data.iaq {
+            Line::from(vec![
+                Span::from("🌿 "),
+                Span::from(iaq.to_string())
+                    .fg(match iaq {
+                        0..=100 => Color::Green,
+                        101..=200 => Color::Yellow,
+                        201..=250 => Color::Red,
+                        251..=350 => Color::Magenta,
+                        _ => Color::White,
+                    })
+                    .bg(match iaq {
+                        0..=350 => Color::Reset,
+                        _ => Color::Red,
+                    }),
+                Span::from(" VOC").dark_gray(),
+            ])
+            .right_aligned()
+            .render(bottom_right_area, buf);
+        }
     }
 }
 
@@ -101,6 +123,7 @@ pub struct EnvironmentMetricsWidgetData {
     pressure: Option<f32>,
     temperature: Option<f32>,
     humidity: Option<f32>,
+    iaq: Option<u32>,
 }
 
 impl EnvironmentMetricsWidgetData {
@@ -124,6 +147,7 @@ impl From<&State> for EnvironmentMetricsWidgetData {
             pressure: metrics.barometric_pressure,
             temperature: metrics.temperature,
             humidity: metrics.relative_humidity,
+            iaq: metrics.iaq,
         }
     }
 }
