@@ -1617,7 +1617,8 @@ impl FormItem {
             | FormItemKind::BitMask(_)
             | FormItemKind::Switch
             | FormItemKind::Button(_)
-            | FormItemKind::Action(_) => value.to_string(),
+            | FormItemKind::Action(_)
+            | FormItemKind::ActionWithConfirmation(_) => value.to_string(),
             FormItemKind::InputOfBase64 | FormItemKind::MaskedInputOfBase64 => {
                 BASE64_STANDARD.encode(value.as_vec().iter().map(|v| v.as_u8()).collect::<Vec<u8>>())
             }
@@ -1694,6 +1695,7 @@ pub enum FormItemKind {
     Switch,
     Button(fn(&FormValue) -> FormValue),
     Action(UiAction),
+    ActionWithConfirmation(UiAction),
 }
 
 #[derive(Debug, Clone)]

@@ -9,6 +9,7 @@ pub struct Settings<'a> {
     popup_input_state: Option<PopupInputState<'a>>,
     popup_dropdown_state: Option<PopupDropdownState<'a>>,
     popup_dropdown_bitmask_state: Option<PopupDropdownBitmaskState<'a>>,
+    popup_action_confirm: Option<UiAction>,
     is_exit_confirm_visible: bool,
 }
 
@@ -21,6 +22,7 @@ impl<'a> Settings<'a> {
             popup_input_state: None,
             popup_dropdown_state: None,
             popup_dropdown_bitmask_state: None,
+            popup_action_confirm: None,
             is_exit_confirm_visible: false,
         }
     }
@@ -157,7 +159,11 @@ impl<'a> Settings<'a> {
                 },
             ),
             FormItemKind::Button(handler) => UiAction::SettingsSubmitFormItem(form_item, handler(value)),
-            FormItemKind::Action(event) => event.clone(),
+            FormItemKind::Action(action) => action.clone(),
+            FormItemKind::ActionWithConfirmation(action) => {
+                self.popup_action_confirm = Some(action.clone());
+                UiAction::Consumed
+            }
         }
     }
 }
@@ -341,6 +347,33 @@ impl<'a> Screen for Settings<'a> {
             }
 
             let _ = popup_dropdown_bitmask_state.handle_event(event.clone());
+
+            return UiAction::Consumed;
+        }
+
+        // action confirm popup
+        if self.popup_action_confirm.is_some() {
+            match event {
+                Event::Key(KeyEvent {
+                    code,
+                    kind: KeyEventKind::Press,
+                    modifiers,
+                    ..
+                }) => match code {
+                    KeyCode::Enter if modifiers.is_empty() => {
+                        if let Some(confirmed_action) = self.popup_action_confirm.take() {
+                            return confirmed_action;
+                        }
+                    }
+                    KeyCode::Esc if modifiers.is_empty() => {
+                        self.popup_action_confirm = None;
+
+                        return UiAction::Consumed;
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
 
             return UiAction::Consumed;
         }
@@ -554,6 +587,11 @@ impl<'a> Screen for Settings<'a> {
                     PopupDropdownBitmaskWidget::new(40).render(form_block_area, frame.buffer_mut(), state);
                 }
 
+                // action confirm popup
+                if self.popup_action_confirm.is_some() {
+                    PopupConfirmWidget::yes_no("Are you sure?", 28).render(form_block_area, frame.buffer_mut());
+                }
+
                 // confirm popup
                 if self.is_exit_confirm_visible {
                     PopupConfirmWidget::new(
@@ -746,7 +784,7 @@ impl<'a> Widget for FormItemWidget<'a> {
                     Modifier::empty()
                 }))
             }
-            FormItemKind::Action(_) => {
+            FormItemKind::Action(_) | FormItemKind::ActionWithConfirmation(_) => {
                 let formatted = self.form_item.format(&self.value);
 
                 Line::from(Span::from(formatted).magenta().add_modifier(if self.is_selected {

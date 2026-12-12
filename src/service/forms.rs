@@ -1743,21 +1743,21 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 FormItemKey::None,
                 "Reboot Device",
                 None,
-                FormItemKind::Action(UiAction::DeviceReboot),
+                FormItemKind::ActionWithConfirmation(UiAction::DeviceReboot),
             )
             .with_formatter(|_| "<REBOOT>".to_owned()),
             FormItem::new(
                 FormItemKey::None,
                 "Shutdown Device",
                 None,
-                FormItemKind::Action(UiAction::DeviceShutdown),
+                FormItemKind::ActionWithConfirmation(UiAction::DeviceShutdown),
             )
             .with_formatter(|_| "<SHUTDOWN>".to_owned()),
             FormItem::new(
                 FormItemKey::None,
                 "Reset NodeDB",
                 Some("Purge the node database on the device. All nodes will be forgotten."),
-                FormItemKind::Action(UiAction::DeviceNodeDbReset {
+                FormItemKind::ActionWithConfirmation(UiAction::DeviceNodeDbReset {
                     preserve_favorites: false,
                 }),
             )
@@ -1766,7 +1766,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 FormItemKey::None,
                 "Reset NodeDB (save favorites)",
                 Some("Purge the node database on the device, keeping favorite nodes."),
-                FormItemKind::Action(UiAction::DeviceNodeDbReset {
+                FormItemKind::ActionWithConfirmation(UiAction::DeviceNodeDbReset {
                     preserve_favorites: true,
                 }),
             )
