@@ -70,6 +70,7 @@ impl Screen for Packets {
         [
             has_logs.then_some(Hotkey::new("↑↓".to_string(), "scroll".to_string())),
             is_list_selected.then_some(Hotkey::new("enter".to_string(), "expand".to_string())),
+            is_list_selected.then_some(Hotkey::new("F4".to_string(), "node info".to_string())),
             is_list_selected.then_some(Hotkey::new("c".to_string(), "copy".to_string())),
             has_logs.then_some(Hotkey::new("home".to_string(), "to top".to_string())),
             has_logs.then_some(Hotkey::new("end".to_string(), "to bottom".to_string())),
@@ -165,6 +166,18 @@ impl Screen for Packets {
                 {
                     return UiAction::ClipboardCopy(state.mesh_packets_log[i].clone().into());
                 }
+                KeyCode::F(4) if modifiers.is_empty() => {
+                    if let Some(node_key) = self
+                        .list_state
+                        .selected
+                        .map(|i| state.mesh_packets_log[i].clone())
+                        .map(|record| record.mesh_packet.packet.from)
+                    {
+                        return UiAction::NodeInfoPopupOpen { node_key };
+                    }
+
+                    return UiAction::Consumed;
+                }
                 _ => {}
             },
             _ => {}
@@ -175,6 +188,8 @@ impl Screen for Packets {
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
         self.sync_selection(state);
+
+        let is_any_popup_visible = self.popup_record.is_some() || state.nodeinfo_key.is_some();
 
         let [header_area, list_area, _] =
             Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
@@ -238,7 +253,7 @@ impl Screen for Packets {
             let list = ListView::new(list_builder, state.mesh_packets_log.len())
                 .scrollbar(default_scrollbar())
                 .infinite_scrolling(false)
-                .add_modifier(if self.popup_record.is_some() {
+                .add_modifier(if is_any_popup_visible {
                     Modifier::DIM
                 } else {
                     Modifier::empty()
