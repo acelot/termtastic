@@ -98,7 +98,7 @@ impl<'a> Screen for Connection<'a> {
             Some(Hotkey::new("t", "add TCP")),
             Some(Hotkey::new("d", "discover")),
             is_list_selected.then_some(Hotkey::new("r", "rename")),
-            is_list_selected.then_some(Hotkey::new("delete", "remove")),
+            is_list_selected.then_some(Hotkey::new("del", "remove")),
         ]
         .into_iter()
         .flatten()

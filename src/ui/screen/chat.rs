@@ -30,7 +30,7 @@ impl<'a> Screen for Chat<'a> {
             self.list_state
                 .selected
                 .is_some()
-                .then_some(Hotkey::new("delete", "purge chat")),
+                .then_some(Hotkey::new("del", "purge chat")),
         ]
         .into_iter()
         .flatten()

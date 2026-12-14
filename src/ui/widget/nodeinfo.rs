@@ -399,7 +399,7 @@ impl NodeInfoWidgetState {
                 (!ctx.is_my_node).then_some(Hotkey::new("i", if ctx.is_ignored { "unignore" } else { "ignore" })),
                 (!ctx.is_my_node).then_some(Hotkey::new("m", if ctx.is_muted { "unmute" } else { "mute" })),
                 (!ctx.is_my_node).then_some(Hotkey::new("r", "request info")),
-                (!ctx.is_my_node).then_some(Hotkey::new("delete", "remove")),
+                (!ctx.is_my_node).then_some(Hotkey::new("del", "remove")),
                 Some(Hotkey::new("esc", "close")),
             ]
             .into_iter()
