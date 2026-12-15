@@ -24,7 +24,7 @@
   --pink: #d63fc8;
 
   --font: "JetBrains Mono", monospace;
-  --max: 1080px;
+  --max: 960px;
 }
 
 /* Dark theme: Tango (system preference unless overridden by the toggle) */
@@ -369,9 +369,9 @@ section {
   transform: translateY(-4px);
 }
 
-/* Demo video, framed as a macOS window */
-.video {
-  max-width: 1024px;
+/* Screenshots carousel, framed as a macOS window */
+.window {
+  max-width: var(--max);
   margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--line);
@@ -380,7 +380,7 @@ section {
   box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.35), 0 0 0 0.5px rgba(0, 0, 0, 0.2);
 }
 
-.video-titlebar {
+.window-titlebar {
   position: relative;
   display: flex;
   align-items: center;
@@ -396,38 +396,186 @@ section {
   user-select: none;
 }
 
-.video-titlebar .lights {
+.window-titlebar .lights {
   position: absolute;
   left: 12px;
   display: flex;
   gap: 8px;
 }
 
-.video-titlebar .lights i {
+.window-titlebar .lights i {
   width: 12px;
   height: 12px;
   border-radius: 50%;
   box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.2);
 }
 
-.video-titlebar .lights i:nth-child(1) {
+.window-titlebar .lights i:nth-child(1) {
   background: #ff5f57;
 }
 
-.video-titlebar .lights i:nth-child(2) {
+.window-titlebar .lights i:nth-child(2) {
   background: #febc2e;
 }
 
-.video-titlebar .lights i:nth-child(3) {
+.window-titlebar .lights i:nth-child(3) {
   background: #28c840;
 }
 
-.video video {
+.carousel-viewport {
+  position: relative;
+  overflow: hidden;
+  background: #000;
+  outline: none;
+}
+
+.carousel-viewport:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.carousel-track {
+  display: flex;
+  transition: transform 0.35s ease;
+  will-change: transform;
+}
+
+.carousel-slide {
+  flex: 0 0 100%;
+  margin: 0;
+}
+
+.carousel-slide img {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1832 / 1314;
+  aspect-ratio: 1450 / 1122;
   background: #000;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.carousel-btn {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 50%;
+  background: rgba(250, 250, 250, 0.9);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+  color: #383a42;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.carousel-btn:hover {
+  border-color: var(--accent);
+  background: #fff;
+  color: var(--accent);
+}
+
+.carousel-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.carousel-btn svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.carousel-btn.prev {
+  left: 12px;
+}
+
+.carousel-btn.next {
+  right: 12px;
+}
+
+.carousel-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bg-alt);
+}
+
+.carousel-dot {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--faint);
+  cursor: pointer;
+  transition: width 0.2s ease, background 0.2s ease;
+}
+
+.carousel-dot:hover {
+  background: var(--muted);
+}
+
+.carousel-dot[aria-current="true"] {
+  width: 18px;
+  background: var(--accent);
+}
+
+.carousel-dot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .carousel-btn {
+    width: 32px;
+    height: 32px;
+  }
+
+  .carousel-btn.prev {
+    left: 6px;
+  }
+
+  .carousel-btn.next {
+    right: 6px;
+  }
+
+  .carousel-dots {
+    gap: 4px;
+    padding: 8px;
+  }
+
+  .carousel-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .carousel-dot[aria-current="true"] {
+    width: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .carousel-track,
+  .carousel-dot {
+    transition: none;
+  }
 }
 
 /* Awards */
