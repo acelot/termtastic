@@ -624,6 +624,7 @@ impl Store {
                 };
 
                 node.is_favorite = true;
+                node.update_fulltext();
                 update_nodes_view(state);
 
                 true
@@ -634,6 +635,7 @@ impl Store {
                 };
 
                 node.is_favorite = false;
+                node.update_fulltext();
                 update_nodes_view(state);
 
                 true
@@ -644,6 +646,7 @@ impl Store {
                 };
 
                 node.is_ignored = true;
+                node.update_fulltext();
                 update_nodes_view(state);
 
                 true
@@ -654,6 +657,7 @@ impl Store {
                 };
 
                 node.is_ignored = false;
+                node.update_fulltext();
                 update_nodes_view(state);
 
                 true
@@ -664,6 +668,7 @@ impl Store {
                 };
 
                 node.is_muted = !node.is_muted;
+                node.update_fulltext();
                 update_nodes_view(state);
 
                 true
@@ -676,6 +681,7 @@ impl Store {
 
                 if let Some(node) = state.nodes.get_mut(&my_node_key) {
                     node.user = Some(user);
+                    node.update_fulltext();
 
                     update_nodes_view(state);
                     update_terminal_title(state);
@@ -1198,6 +1204,8 @@ impl Store {
                     add_node_traceroute(node_key, message_id, state);
 
                     state.active_traceroutes.insert(message_id);
+
+                    update_nodes_view(state);
                 });
 
                 true
