@@ -256,6 +256,19 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
         ]),
     );
 
+    let use_preset = |data: &FormData| {
+        data.get(name_of!(use_preset in LoRaConfig))
+            .expect("should exists")
+            .as_bool()
+    };
+
+    let dont_use_preset = |data: &FormData| {
+        !data
+            .get(name_of!(use_preset in LoRaConfig))
+            .expect("should exists")
+            .as_bool()
+    };
+
     forms.insert(
         FormId::RadioLora,
         Vec::from([
@@ -284,13 +297,14 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .map(|v| FormEnumVariant::new(v.as_str_name(), v as i32))
                         .collect(),
                 ),
-            ),
+            )
+            .with_visibility(use_preset),
             FormItem::new(
                 FormItemKey::Simple(name_of!(bandwidth in LoRaConfig)),
-                "Bandwidth *",
+                "Bandwidth",
                 Some(
                     "Certain bandwidth numbers are 'special' and will be converted to the appropriate floating point \
-                    value: 31 -> 31.25 kHz. (*) The field only makes sense if \"Use Preset\" field is set to false.",
+                    value: 31 -> 31.25 kHz.",
                 ),
                 FormItemKind::InputOfUnsignedInt32,
             )
@@ -300,14 +314,12 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     .contains(&v.as_u32())
                     .then_some(())
                     .ok_or(anyhow::anyhow!("Must be between 31 and 500"))
-            }),
+            })
+            .with_visibility(dont_use_preset),
             FormItem::new(
                 FormItemKey::Simple(name_of!(spread_factor in LoRaConfig)),
-                "Spread Factor *",
-                Some(
-                    "A number from 5 to 12. Indicates number of chirps per symbol as 1<<spread_factor. (*) The field \
-                    only makes sense if \"Use Preset\" field is set to false.",
-                ),
+                "Spread Factor",
+                Some("A number from 5 to 12. Indicates number of chirps per symbol as 1<<spread_factor."),
                 FormItemKind::InputOfUnsignedInt32,
             )
             .with_validator(|v| {
@@ -315,21 +327,20 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                     .contains(&v.as_u32())
                     .then_some(())
                     .ok_or(anyhow::anyhow!("Must be between 5 and 12"))
-            }),
+            })
+            .with_visibility(dont_use_preset),
             FormItem::new(
                 FormItemKey::Simple(name_of!(coding_rate in LoRaConfig)),
-                "Coding Rate *",
-                Some(
-                    "The denominator of the coding rate. (*) The field only makes sense if \"Use Preset\" field is \
-                    set to false.",
-                ),
+                "Coding Rate",
+                Some("The denominator of the coding rate."),
                 FormItemKind::Enum(vec![
                     FormEnumVariant::new("4/5", 5u32),
                     FormEnumVariant::new("4/6", 6u32),
                     FormEnumVariant::new("4/7", 7u32),
                     FormEnumVariant::new("4/8", 8u32),
                 ]),
-            ),
+            )
+            .with_visibility(dont_use_preset),
             FormItem::new(
                 FormItemKey::Simple(name_of!(ignore_mqtt in LoRaConfig)),
                 "Ignore MQTT",
@@ -912,6 +923,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 Some("POSIX Timezone definition string."),
                 FormItemKind::InputOfString,
             ),
+            FormItem::new(
+                FormItemKey::None,
+                "Set node time from host",
+                Some("Set the device clock to the computer's current time."),
+                FormItemKind::ActionWithConfirmation(UiAction::DeviceSetTime),
+            )
+            .with_formatter(|_| "<SET>".to_owned()),
             FormItem::new(
                 FormItemKey::Simple(name_of!(button_gpio in DeviceConfig)),
                 "Button GPIO",

@@ -272,6 +272,8 @@ pub enum MeshtasticEvent {
     TracerouteStarted,
     TracerouteFailed(String),
     RebootFailed,
+    SetTimeSent,
+    SetTimeFailed(String),
     ShutdownFailed,
     FixedPositionSet,
     FixedPositionFailed,
@@ -292,6 +294,10 @@ pub enum CommandToMeshtastic {
     ResumeRadio,
     Reboot {
         secs: i32,
+        my_node_num: u32,
+    },
+    SetTime {
+        timestamp: u32,
         my_node_num: u32,
     },
     Shutdown {

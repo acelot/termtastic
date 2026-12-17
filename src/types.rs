@@ -96,6 +96,7 @@ pub enum UiAction {
     DeviceRediscover,
     DeviceRemove(Device),
     DeviceSelect(Device),
+    DeviceSetTime,
     DeviceShutdown,
     DeviceSubmit(Device),
     DirectChat {

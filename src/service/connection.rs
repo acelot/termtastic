@@ -1,6 +1,8 @@
 use std::net::IpAddr;
 use std::time::{Duration, Instant};
 
+use jiff::Timestamp;
+
 use hostaddr::HostAddr;
 use meshtastic::protobufs::from_radio;
 use tokio::sync::{broadcast, mpsc, watch};
@@ -141,6 +143,14 @@ impl ConnectionService {
                         .meshtastic_command_tx
                         .send(CommandToMeshtastic::Reboot { my_node_num, secs: 3 });
                 }
+                UiAction::DeviceSetTime => {
+                    let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
+                    let timestamp = Timestamp::now().as_second() as u32;
+
+                    let _ = self
+                        .meshtastic_command_tx
+                        .send(CommandToMeshtastic::SetTime { timestamp, my_node_num });
+                }
                 UiAction::DeviceShutdown => {
                     let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
 
@@ -252,6 +262,18 @@ impl ConnectionService {
                     let _ = self
                         .state_action_tx
                         .send(StateAction::Toast(Toast::error("node db reset failed")));
+                }
+                MeshtasticEvent::SetTimeSent => {
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::normal("set time command sent")));
+                }
+                MeshtasticEvent::SetTimeFailed(e) => {
+                    tracing::error!("set node time failed: {:?}", e);
+
+                    let _ = self
+                        .state_action_tx
+                        .send(StateAction::Toast(Toast::error("set node time failed")));
                 }
                 MeshtasticEvent::ShutdownFailed => {
                     let _ = self

@@ -185,6 +185,20 @@ impl MeshtasticService {
                     let _ = self.event_tx.send(MeshtasticEvent::RebootFailed);
                 }
             }
+            CommandToMeshtastic::SetTime { timestamp, my_node_num } => {
+                match self
+                    .send_admin_message(my_node_num, admin_message::PayloadVariant::SetTimeOnly(timestamp))
+                    .await
+                {
+                    Ok(()) => {
+                        let _ = self.event_tx.send(MeshtasticEvent::SetTimeSent);
+                    }
+                    Err(e) => {
+                        tracing::error!("SetTimeOnly send failed: {:?}", e);
+                        let _ = self.event_tx.send(MeshtasticEvent::SetTimeFailed(e.to_string()));
+                    }
+                }
+            }
             CommandToMeshtastic::Shutdown { secs, my_node_num } => {
                 if let Err(e) = self
                     .send_admin_message(my_node_num, admin_message::PayloadVariant::ShutdownSeconds(secs))
