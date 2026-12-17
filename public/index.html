@@ -4,14 +4,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>termtastic — Meshtastic® console client</title>
+  <title>termtastic — Meshtastic® console TUI client</title>
   <meta name="description"
-    content="termtastic is a feature-rich handmade Meshtastic® console client written in Rust. Single binary, keyboard-centric, works over TCP, BLE and Serial.">
+    content="termtastic is a feature-rich handmade Meshtastic® console TUI client written in Rust.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#1c1f20" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="termtastic">
-  <meta property="og:description" content="Feature-rich handmade Meshtastic® console client written in Rust.">
+  <meta property="og:description" content="Feature-rich handmade Meshtastic® console TUI client written in Rust.">
   <meta property="og:image" content="assets/og.jpg?v=2">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
@@ -59,8 +59,9 @@
         <h1><img class="hero-logo" src="assets/logo.png" width="466" height="81" alt="termtastic"></h1>
         <p class="lead">
           <b>termtastic</b> is a feature-rich handmade
-          <a href="https://meshtastic.org" class="meshtastic-link">Meshtastic®</a> console client written in Rust.
-          Chat, nodes, telemetry, traceroutes and full device configuration — right in your terminal.
+          <a href="https://meshtastic.org" class="meshtastic-link">Meshtastic®</a> console TUI client.
+          Channels, direct chats, nodes, dashboard, packets monitor, position, telemetry, traceroutes and full node
+          configuration — right in your terminal.
         </p>
         <ul class="tags" aria-label="Project facts">
           <li>vibecode-free</li>
@@ -204,14 +205,6 @@
             <h3>Vibecode-free</h3>
             <p>Fully handwritten code. Every line was typed by a human.</p>
           </li>
-          <li class="card glass c-red">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <circle cx="12" cy="12" r="9.5" />
-              <path d="M7.5 7.5H14l1.5 1.5v1.5L14 12H9.5M9.5 7.5v9M7.5 16.5h4M13 12l2.5 4.5h1" />
-            </svg>
-            <h3>Written in Rust</h3>
-            <p>Native speed and rock-solid reliability, checked at compile time.</p>
-          </li>
           <li class="card glass c-blue">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" />
@@ -244,14 +237,6 @@
             <h3>Your colors</h3>
             <p>Respects the terminal palette. No opinionated TrueColor schemes.</p>
           </li>
-          <li class="card glass c-magenta">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M2 6h20v12H2z" />
-              <path d="M6 10h1M10 10h1M14 10h1M18 10h1M7 14h10" />
-            </svg>
-            <h3>Keyboard-centric</h3>
-            <p>Navigate every screen without touching the mouse.</p>
-          </li>
           <li class="card glass c-red">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 3h18v18H3z" />
@@ -283,14 +268,6 @@
             </svg>
             <h3>Auto discovery</h3>
             <p>Finds paired BLE devices, TCP devices via mDNS and Serial ports.</p>
-          </li>
-          <li class="card glass c-yellow">
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 5h7l2 2h9v12H3z" />
-              <path d="M3 10h18" />
-            </svg>
-            <h3>System directories</h3>
-            <p>Config, database and logs live where your OS expects them.</p>
           </li>
         </ul>
       </div>
@@ -401,8 +378,8 @@
         <img src="assets/logo-mpowered.png" width="144" height="28" alt="M-Powered by Meshtastic">
       </a>
       <p class="legal">
-        Meshtastic® is a registered trademark of Meshtastic LLC. termtastic is an independent project and is not
-        affiliated with Meshtastic LLC.
+        Meshtastic® is a registered trademark of Meshtastic LLC.
+        <strong>termtastic</strong> is an independent project and is not affiliated with Meshtastic LLC.
       </p>
     </div>
   </footer>
