@@ -338,6 +338,13 @@ code {
   color: var(--muted);
 }
 
+.tags li.tag-highlight {
+  border-color: var(--magenta);
+  color: var(--pink);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
 /* Sections */
 section {
   padding: 38px 0;
