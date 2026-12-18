@@ -369,7 +369,7 @@ impl Hotkey {
         Self {
             key: key.into(),
             alt: None,
-            label: label.into(),
+            label: label.into().replace(" ", "\u{A0}"),
         }
     }
 

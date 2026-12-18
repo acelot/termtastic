@@ -388,7 +388,7 @@ impl NodeInfoWidgetState {
     }
 
     pub fn get_hotkeys(&self, ctx: NodeInfoWidgetHotkeysContext) -> Vec<Hotkey> {
-        let hotkeys = match &self.active_tab {
+        match &self.active_tab {
             NodeInfoTab::Info => vec![
                 (!ctx.is_my_node).then_some(Hotkey::new("F2", "direct")),
                 Some(Hotkey::new("c", "copy public key")),
@@ -437,12 +437,7 @@ impl NodeInfoWidgetState {
                 hotkeys
             }
             _ => vec![],
-        };
-
-        hotkeys
-            .into_iter()
-            .chain(std::iter::once(Hotkey::new("tab", "next tab")))
-            .collect()
+        }
     }
 }
 
