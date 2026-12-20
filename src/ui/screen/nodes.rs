@@ -379,6 +379,7 @@ impl<'a> Screen for Nodes<'a> {
         let filter_block_area = filter_block.inner(filter_input_area);
         filter_block.render(filter_input_area, frame.buffer_mut());
 
+        self.filter_input.set_placeholder_style(Style::new().muted(&palette));
         self.filter_input.render(filter_block_area, frame.buffer_mut());
 
         let count_block = Block::bordered()

@@ -597,3 +597,23 @@
   --border: #5a5a5a;
   --border-focused: #d0d0d0;
 }
+
+.Redshift[data-name="Redshift"] {
+  --bg: #000000;
+  --fg: #cc0000;
+  --muted: #8c0000;
+  --accent: #bf0000;
+  --primary: #a00000;
+  --info: #ad0000;
+  --success: #960000;
+  --warning: #b30000;
+  --error: #cc0000;
+  --error-fg: black;
+  --changed: #ad0000;
+  --selection-fg: #cc0000;
+  --selection-bg: #470000;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #cc0000;
+  --border: #330000;
+  --border-focused: #bf0000;
+}

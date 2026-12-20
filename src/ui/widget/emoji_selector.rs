@@ -147,6 +147,7 @@ impl<'a> ThemedStatefulWidget for EmojiSelectorWidget<'a> {
         let input_block_area = input_block.inner(v[0]);
         input_block.render(v[0], buf);
 
+        state.input_widget.set_placeholder_style(Style::new().muted(palette));
         state.input_widget.render(input_block_area, buf);
 
         // list

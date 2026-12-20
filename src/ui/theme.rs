@@ -37,21 +37,43 @@ impl Palette {
     }
 
     pub fn contrast(&self, bg: Color) -> Color {
-        contrast_fg(bg)
+        contrast_fg(bg, self.bg, self.fg)
     }
 }
 
-const fn contrast_fg(bg: Color) -> Color {
-    match bg {
-        Color::Rgb(r, g, b) => {
-            if 299 * r as u32 + 587 * g as u32 + 114 * b as u32 > 128_000 {
-                Color::Black
-            } else {
-                Color::White
-            }
-        }
-        Color::Blue | Color::Cyan => Color::White,
-        _ => Color::Black,
+const fn contrast_fg(bg: Color, palette_bg: Color, palette_fg: Color) -> Color {
+    let bg_luminance = luminance(bg);
+    let bg_diff = luminance(palette_bg).abs_diff(bg_luminance);
+    let fg_diff = luminance(palette_fg).abs_diff(bg_luminance);
+
+    if fg_diff > bg_diff {
+        palette_fg
+    } else {
+        palette_bg
+    }
+}
+
+const fn luminance(color: Color) -> u32 {
+    match color {
+        Color::Rgb(r, g, b) => 299 * r as u32 + 587 * g as u32 + 114 * b as u32,
+        Color::Reset => 128_000,
+        Color::Black => 0,
+        Color::Red => 299 * 255,
+        Color::Green => 587 * 255,
+        Color::Yellow => 886 * 255,
+        Color::Blue => 114 * 255,
+        Color::Magenta => 413 * 255,
+        Color::Cyan => 701 * 255,
+        Color::Gray => 128_000,
+        Color::DarkGray => 64_000,
+        Color::LightRed => 299 * 255 + 587 * 128 + 114 * 128,
+        Color::LightGreen => 299 * 128 + 587 * 255 + 114 * 128,
+        Color::LightYellow => 299 * 255 + 587 * 255 + 114 * 128,
+        Color::LightBlue => 299 * 128 + 587 * 128 + 114 * 255,
+        Color::LightMagenta => 299 * 255 + 587 * 128 + 114 * 255,
+        Color::LightCyan => 299 * 128 + 587 * 255 + 114 * 255,
+        Color::White => 255_000,
+        _ => 0,
     }
 }
 

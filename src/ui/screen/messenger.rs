@@ -374,6 +374,8 @@ impl<'a> Screen for Messenger<'a> {
             .entry(*active_chat)
             .or_insert_with(|| new_input_widget());
 
+        input_widget.set_placeholder_style(Style::new().muted(&palette));
+
         let v = Layout::vertical([
             Constraint::Fill(1),
             Constraint::Length(2 + input_widget.lines().len().min(5) as u16),

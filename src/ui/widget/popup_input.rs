@@ -121,6 +121,7 @@ impl<'a> ThemedStatefulWidget for PopupInputWidget<'a> {
         textarea_block.render(v[0], buf);
 
         state.textarea.set_style(style);
+        state.textarea.set_placeholder_style(Style::new().muted(palette));
         state.textarea.set_cursor_line_style(Style::default());
         state.textarea.render(textarea_block_area, buf);
 
