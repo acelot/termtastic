@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use meshtastic::protobufs::position::LocSource;
 use ratatui::{
     prelude::*,
@@ -29,15 +31,12 @@ impl<'a> NodeDistanceWidget<'a> {
     }
 }
 
-impl<'a> Widget for NodeDistanceWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl<'a> ThemedWidget for NodeDistanceWidget<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0))
             .title_top(match self.mode {
                 NodeDistanceWidgetMode::Nearest => " nearest node ",
@@ -51,7 +50,7 @@ impl<'a> Widget for NodeDistanceWidget<'a> {
             NodeDistanceWidgetMode::Nearest => self.data.nearest,
             NodeDistanceWidgetMode::Farthest => self.data.farthest,
         }) else {
-            PlaceholderWidget::dark_gray("no data").render(block_area, buf);
+            PlaceholderWidget::dark_gray("no data").render(block_area, buf, palette);
             return;
         };
 
@@ -62,7 +61,7 @@ impl<'a> Widget for NodeDistanceWidget<'a> {
                 format!("{:.0}", distance / 1000.0),
                 Line::from(vec![
                     Span::from("km"),
-                    Span::from(format!(" {:.0} m", distance % 1000.0)).dark_gray(),
+                    Span::from(format!(" {:.0} m", distance % 1000.0)).muted(palette),
                 ]),
             )
         };
@@ -93,7 +92,7 @@ impl<'a> Widget for NodeDistanceWidget<'a> {
             .split(v[2]);
 
             Line::from(vec![
-                short_name_to_span(node, false),
+                short_name_to_span(node, false, palette),
                 Span::from(" "),
                 Span::from(node.long_name()),
             ])
@@ -117,13 +116,13 @@ impl<'a> Widget for NodeDistanceWidget<'a> {
             let v1_h = Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)]).split(v[1]);
 
             Line::from(vec![
-                short_name_to_span(node, false),
+                short_name_to_span(node, false, palette),
                 Span::from(" "),
                 Span::from(node.long_name()),
             ])
             .render(v1_h[0], buf);
 
-            Line::from(Span::from(if distance < 1000.0 { "m" } else { "km" }).dark_gray())
+            Line::from(Span::from(if distance < 1000.0 { "m" } else { "km" }).muted(palette))
                 .right_aligned()
                 .render(v1_h[1], buf);
         }

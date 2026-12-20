@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use ratatui::{
     prelude::*,
     widgets::{Block, BorderType, Padding},
@@ -27,21 +29,18 @@ impl UnreadMessagesWidget {
     }
 }
 
-impl Widget for UnreadMessagesWidget {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for UnreadMessagesWidget {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let unread_block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().blue())
+            .border_style(Style::new().primary(palette))
             .padding(Padding::symmetric(1, 0))
             .add_modifier(if self.dim { Modifier::DIM } else { Modifier::empty() });
 
         let unread_block_area = unread_block.inner(area);
         unread_block.render(area, buf);
 
-        let unread_span = Span::from(format!("↓ unread: {}", self.unread)).blue();
+        let unread_span = Span::from(format!("↓ unread: {}", self.unread)).primary(palette);
         unread_span.render(unread_block_area, buf);
     }
 }

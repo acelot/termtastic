@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use std::sync::LazyLock;
 
 use jiff::Zoned;
@@ -26,15 +28,12 @@ static COLON_SMALL: LazyLock<String> = LazyLock::new(|| [
 
 pub struct ClockWidget;
 
-impl Widget for ClockWidget {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for ClockWidget {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .title_top(" clock ");
 
         let block_area = block.inner(area);
@@ -86,7 +85,7 @@ impl Widget for ClockWidget {
         colon_widget.render(v1_h[2], buf);
         minute_widget.render(v1_h[3], buf);
 
-        Line::from(Span::from(now.strftime("%d %B %Y").to_string()).dark_gray())
+        Line::from(Span::from(now.strftime("%d %B %Y").to_string()).muted(palette))
             .centered()
             .render(v[3], buf);
     }

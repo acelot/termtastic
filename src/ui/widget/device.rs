@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use itertools::Itertools;
 use ratatui::prelude::*;
 
@@ -19,11 +21,8 @@ impl<'a> DeviceWidget<'a> {
     }
 }
 
-impl<'a> Widget for DeviceWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for DeviceWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let modifier = if self.is_selected {
             Modifier::REVERSED
         } else {
@@ -32,7 +31,7 @@ impl<'a> Widget for DeviceWidget<'a> {
 
         let spans = match self.device {
             Device::Ble { name, address, id } => vec![
-                Span::from(" BLE ").black().on_blue(),
+                Span::from(" BLE ").badge_primary(palette),
                 Span::from(format!(
                     " {} ",
                     [name, id, &Some(address.to_string())].into_iter().flatten().join(" – ")
@@ -40,7 +39,7 @@ impl<'a> Widget for DeviceWidget<'a> {
                 .add_modifier(modifier),
             ],
             Device::Tcp { name, address } => vec![
-                Span::from(" TCP ").black().on_green(),
+                Span::from(" TCP ").badge_success(palette),
                 Span::from(format!(
                     " {} ",
                     [name, &Some(address.to_string())].into_iter().flatten().join(" – ")
@@ -48,7 +47,7 @@ impl<'a> Widget for DeviceWidget<'a> {
                 .add_modifier(modifier),
             ],
             Device::Serial { name, address } => vec![
-                Span::from(" COM ").black().on_magenta(),
+                Span::from(" COM ").badge_accent(palette),
                 Span::from(format!(
                     " {} ",
                     [name, &Some(address.to_string())].into_iter().flatten().join(" – ")

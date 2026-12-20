@@ -1,3 +1,6 @@
+use crate::ui::theme::{Palette, ThemedStylize};
+use crate::ui::theme::{Themed, ThemedStatefulWidget, ThemedWidget};
+
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, MouseEvent, MouseEventKind};
 use image::{DynamicImage, RgbaImage};
 use ratatui::{
@@ -161,10 +164,10 @@ impl<'a> MessageInfoWidget<'a> {
     }
 }
 
-impl<'a> StatefulWidget for MessageInfoWidget<'a> {
+impl ThemedStatefulWidget for MessageInfoWidget<'_> {
     type State = MessageInfoWidgetState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let block = Block::bordered()
             .borders(Borders::ALL)
             .border_type(BorderType::Thick)
@@ -175,8 +178,10 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
         block.render(area, buf);
 
         let replying_message_paragraph = self.data.replying_message.map(|m| {
-            Paragraph::new(Line::from(vec![Span::from("“"), Span::from(m.text_oneline()), Span::from("”")]).magenta())
-                .wrap(Wrap { trim: false })
+            Paragraph::new(
+                Line::from(vec![Span::from("“"), Span::from(m.text_oneline()), Span::from("”")]).accent(palette),
+            )
+            .wrap(Wrap { trim: false })
         });
 
         let replying_message_paragraph_height = replying_message_paragraph
@@ -185,7 +190,7 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
             .unwrap_or(0);
 
         let message_paragraph =
-            Paragraph::new(self.data.message.text.to_hyperlinked_lines()).wrap(Wrap { trim: false });
+            Paragraph::new(self.data.message.text.to_hyperlinked_lines(palette)).wrap(Wrap { trim: false });
 
         let message_paragraph_height = message_paragraph.as_ref().line_count(block_area.width - 2) as u16;
 
@@ -230,7 +235,7 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
         let mut scroll_view = ScrollView::new(content_size)
             .horizontal_scrollbar_visibility(ScrollbarVisibility::Never)
             .vertical_scrollbar_symbols(DEFAULT_SCROLLBAR_SET)
-            .vertical_scrollbar_style(Style::new().dark_gray());
+            .vertical_scrollbar_style(Style::new().muted(palette));
 
         let [
             replying_header_area,
@@ -272,8 +277,8 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
             scroll_view.render_widget(
                 Line::from(vec![
-                    Span::from("IN REPLY TO ").magenta(),
-                    short_name_to_span(replying_node, false).on_magenta(),
+                    Span::from("IN REPLY TO ").accent(palette),
+                    short_name_to_span(replying_node, false, palette).badge_accent(palette),
                     Span::from(format!(" {}", replying_node.long_name())),
                 ]),
                 replying_header_area_h[0],
@@ -281,7 +286,7 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
             if let Some(replying_message) = self.data.replying_message {
                 scroll_view.render_widget(
-                    Line::from(Span::from(humanize_datetime(to_local(replying_message.datetime))).dark_gray())
+                    Line::from(Span::from(humanize_datetime(to_local(replying_message.datetime))).muted(palette))
                         .right_aligned(),
                     replying_header_area_h[1],
                 );
@@ -300,8 +305,8 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
         scroll_view.render_widget(
             Line::from(vec![
-                Span::from("FROM ").magenta(),
-                short_name_to_span(self.data.node, self.data.is_my_node),
+                Span::from("FROM ").accent(palette),
+                short_name_to_span(self.data.node, self.data.is_my_node, palette),
                 Span::from(format!(" {}", self.data.node.long_name())),
             ]),
             message_header_area_h[0],
@@ -309,15 +314,19 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
         scroll_view.render_widget(
             Line::from(if self.data.is_my_node {
-                vec![delivery_state_to_span(self.data.message.delivery_state.as_ref())]
+                vec![delivery_state_to_span(
+                    self.data.message.delivery_state.as_ref(),
+                    palette,
+                )]
             } else {
-                hops_to_spans(self.data.message, self.data.is_my_node)
+                hops_to_spans(self.data.message, self.data.is_my_node, palette)
             }),
             message_header_area_h[1],
         );
 
         scroll_view.render_widget(
-            Line::from(Span::from(humanize_datetime(to_local(self.data.message.datetime))).dark_gray()).right_aligned(),
+            Line::from(Span::from(humanize_datetime(to_local(self.data.message.datetime))).muted(palette))
+                .right_aligned(),
             message_header_area_h[2],
         );
 
@@ -342,19 +351,19 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
                 "IM3 DECODED IMAGE".to_owned()
             };
 
-            scroll_view.render_widget(Span::from(header).magenta(), image_areas[index * 3 + 1]);
+            scroll_view.render_widget(Span::from(header).accent(palette), image_areas[index * 3 + 1]);
         }
 
         // reactions
         if has_reactions {
-            scroll_view.render_widget(Span::from("REACTIONS ").magenta(), reactions_header_area);
+            scroll_view.render_widget(Span::from("REACTIONS ").accent(palette), reactions_header_area);
 
             let reactions_list_builder = ListBuilder::new(|context| {
                 let item = ReactionWidget {
                     item: self.data.reactions.get(context.index).unwrap(),
                 };
 
-                (item, 1)
+                (Themed::new(item, palette), 1)
             });
 
             let reactions_list = ListView::new(reactions_list_builder, self.data.reactions.len());
@@ -364,7 +373,7 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
 
         // meta
         scroll_view.render_widget(
-            Span::from("─".repeat(line_area.width as usize)).dark_gray().dim(),
+            Span::from("─".repeat(line_area.width as usize)).muted(palette).dim(),
             line_area,
         );
 
@@ -372,15 +381,15 @@ impl<'a> StatefulWidget for MessageInfoWidget<'a> {
         let meta_packet_id_area_h =
             Layout::horizontal([Constraint::Length(12), Constraint::Fill(1)]).split(meta_packet_id_area);
 
-        scroll_view.render_widget(Span::from("uuid").cyan(), meta_uuid_area_h[0]);
+        scroll_view.render_widget(Span::from("uuid").info(palette), meta_uuid_area_h[0]);
         scroll_view.render_widget(
-            Span::from(self.data.message.id.to_string()).dark_gray(),
+            Span::from(self.data.message.id.to_string()).muted(palette),
             meta_uuid_area_h[1],
         );
 
-        scroll_view.render_widget(Span::from("packet id").cyan(), meta_packet_id_area_h[0]);
+        scroll_view.render_widget(Span::from("packet id").info(palette), meta_packet_id_area_h[0]);
         scroll_view.render_widget(
-            Span::from(self.data.message.packet_id.to_string()).dark_gray(),
+            Span::from(self.data.message.packet_id.to_string()).muted(palette),
             meta_packet_id_area_h[1],
         );
 
@@ -467,11 +476,8 @@ struct ReactionWidget<'a> {
     pub item: &'a ReactionItem<'a>,
 }
 
-impl<'a> Widget for ReactionWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for ReactionWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let [emoji_area, node_area, hops_area, date_area] = Layout::horizontal([
             Constraint::Length(5),
             Constraint::Fill(1),
@@ -485,7 +491,7 @@ impl<'a> Widget for ReactionWidget<'a> {
 
         // node
         Line::from(vec![
-            short_name_to_span(self.item.node, self.item.is_my_node),
+            short_name_to_span(self.item.node, self.item.is_my_node, palette),
             Span::from(" "),
             Span::from(self.item.node.long_name()),
         ])
@@ -493,16 +499,19 @@ impl<'a> Widget for ReactionWidget<'a> {
 
         // hops, routing error
         Line::from(if self.item.is_my_node {
-            vec![delivery_state_to_span(self.item.message.delivery_state.as_ref())]
+            vec![delivery_state_to_span(
+                self.item.message.delivery_state.as_ref(),
+                palette,
+            )]
         } else {
-            hops_to_spans(self.item.message, self.item.is_my_node)
+            hops_to_spans(self.item.message, self.item.is_my_node, palette)
         })
         .render(hops_area, buf);
 
         // datetime
         Line::from(humanize_datetime(to_local(self.item.message.datetime)))
             .right_aligned()
-            .dark_gray()
+            .muted(palette)
             .render(date_area, buf);
     }
 }

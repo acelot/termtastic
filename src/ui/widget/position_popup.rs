@@ -1,9 +1,13 @@
+use crate::ui::helpers::clear_area;
+use crate::ui::theme::ThemedStatefulWidget;
+use crate::ui::theme::{Palette, ThemedStylize};
+
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Layout, Margin, Rect},
     style::Stylize,
     text::{Line, Span},
-    widgets::{Block, BorderType, Borders, Cell, Clear, Padding, Row, ScrollbarState, StatefulWidget, Table, Widget},
+    widgets::{Block, BorderType, Borders, Cell, Padding, Row, ScrollbarState, StatefulWidget, Table, Widget},
 };
 
 use crate::{
@@ -35,19 +39,19 @@ impl PositionPopupWidgetState {
 }
 
 impl<'a> PositionPopupWidget<'a> {
-    fn rows(&self) -> Vec<(&'static str, Span<'a>)> {
+    fn rows(&self, palette: &Palette) -> Vec<(&'static str, Span<'a>)> {
         let p = &self.position.position;
 
         let (lat, lon) = self.position.coordinates();
 
         let optional = |v: Option<i32>| match v {
             Some(v) => Span::from(v.to_string()),
-            None => Span::from("none").dark_gray().dim(),
+            None => Span::from("none").muted(palette).dim(),
         };
 
         let optional_u32 = |v: Option<u32>| match v {
             Some(v) => Span::from(v.to_string()),
-            None => Span::from("none").dark_gray(),
+            None => Span::from("none").muted(palette),
         };
 
         vec![
@@ -85,10 +89,10 @@ impl<'a> PositionPopupWidget<'a> {
     }
 }
 
-impl<'a> StatefulWidget for PositionPopupWidget<'a> {
+impl ThemedStatefulWidget for PositionPopupWidget<'_> {
     type State = PositionPopupWidgetState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let popup_area = Rect {
             x: area.x - 1,
             y: area.y + 2,
@@ -103,13 +107,13 @@ impl<'a> StatefulWidget for PositionPopupWidget<'a> {
 
         let popup_block_area = popup_block.inner(popup_area);
 
-        Clear.render(popup_area.outer(Margin::new(1, 0)), buf);
+        clear_area(popup_area.outer(Margin::new(1, 0)), buf, palette);
         popup_block.render(popup_area, buf);
 
         let h = Layout::horizontal([Constraint::Fill(1), Constraint::Length(1), Constraint::Length(1)])
             .split(popup_block_area);
 
-        let rows = self.rows();
+        let rows = self.rows(palette);
         let key_width = rows.iter().map(|(k, _)| k.len()).max().unwrap_or(0) as u16;
 
         state.scroll_state = state
@@ -119,12 +123,17 @@ impl<'a> StatefulWidget for PositionPopupWidget<'a> {
         let table_rows = rows
             .into_iter()
             .skip(state.scroll_state.get_position())
-            .map(|(key, value)| Row::new([Cell::from(Line::from(key).magenta()), Cell::from(Line::from(value))]));
+            .map(|(key, value)| {
+                Row::new([
+                    Cell::from(Line::from(key).accent(palette)),
+                    Cell::from(Line::from(value)),
+                ])
+            });
 
         let table = Table::new(table_rows, [Constraint::Length(key_width), Constraint::Fill(1)]).column_spacing(3);
 
         Widget::render(table, h[0], buf);
 
-        default_scrollbar().render(h[2], buf, &mut state.scroll_state);
+        default_scrollbar(palette).render(h[2], buf, &mut state.scroll_state);
     }
 }

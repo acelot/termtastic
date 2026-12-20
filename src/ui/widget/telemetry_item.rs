@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use jiff::Timestamp;
 use ratatui::{
     buffer::Buffer,
@@ -14,8 +16,8 @@ pub struct TelemetryItemWidget<'a> {
     pub is_selected: bool,
 }
 
-impl<'a> Widget for TelemetryItemWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for TelemetryItemWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         match self.item {
             TelemetryItem::Group { title, datetime, .. } => {
                 let h =
@@ -26,10 +28,10 @@ impl<'a> Widget for TelemetryItemWidget<'a> {
                 } else {
                     Modifier::empty()
                 })])
-                .magenta()
+                .accent(palette)
                 .render(h[0], buf);
 
-                Line::from(humanize_time_delta(Timestamp::now().duration_since(*datetime)))
+                Line::from(humanize_time_delta(Timestamp::now().duration_since(*datetime), palette))
                     .right_aligned()
                     .render(h[1], buf);
             }
@@ -51,7 +53,7 @@ impl<'a> Widget for TelemetryItemWidget<'a> {
                 formatted_value
                     .as_ref()
                     .map(Span::from)
-                    .unwrap_or(Span::from("no data").dark_gray())
+                    .unwrap_or(Span::from("no data").muted(palette))
                     .add_modifier(if self.is_selected {
                         Modifier::UNDERLINED | Modifier::BOLD
                     } else {

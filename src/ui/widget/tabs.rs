@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use itertools::Itertools;
 use ratatui::prelude::*;
 
@@ -15,18 +17,15 @@ impl TabsWidget {
     }
 }
 
-impl Widget for TabsWidget {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for TabsWidget {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         #[allow(unstable_name_collisions)]
         let spans: Vec<Span> = self
             .tabs
             .iter()
             .map(|(key, title)| {
                 if key == &self.active_key {
-                    Span::from(format!(" {} ", title)).black().on_yellow()
+                    Span::from(format!(" {} ", title)).selection(palette)
                 } else {
                     Span::from(title)
                 }

@@ -1,6 +1,7 @@
 use crate::meshtastic::types::MeshPacket;
 use crate::service::{FORMS, ONLINE_NODE_THRESHOLD_SECS};
 use crate::state::State;
+use crate::ui::theme::Theme;
 use anyhow::anyhow;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -57,6 +58,7 @@ impl From<&State> for AppConfig {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Hash, Default)]
 #[serde(default)]
 pub struct AppUiConfig {
+    pub theme: Theme,
     pub is_top_padding_hidden: bool,
     pub is_bottom_padding_hidden: bool,
     pub is_left_padding_reduced: bool,
@@ -137,6 +139,7 @@ pub enum UiAction {
     },
     SettingsFormCancel,
     SettingsSubmitFormItem(&'static FormItem, FormValue),
+    SettingsPreviewTheme(Option<Theme>),
     SettingsResetForm,
     SettingsSaveForm(FormId),
     SettingsCancelFormSaving(FormId),

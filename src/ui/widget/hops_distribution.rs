@@ -1,3 +1,6 @@
+use crate::ui::theme::{Palette, ThemedStylize};
+use crate::ui::theme::{Themed, ThemedStatefulWidget, ThemedWidget};
+
 use std::{collections::HashMap, ops::Deref};
 
 use ratatui::{
@@ -23,17 +26,14 @@ impl HopsDistributionWidget {
     }
 }
 
-impl StatefulWidget for HopsDistributionWidget {
+impl ThemedStatefulWidget for HopsDistributionWidget {
     type State = HopsDistributionWidgetState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State)
-    where
-        Self: Sized,
-    {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0))
             .title_top(" nodes per hop ");
 
@@ -66,7 +66,7 @@ impl StatefulWidget for HopsDistributionWidget {
                 hop_max_total,
             };
 
-            (item, 1)
+            (Themed::new(item, palette), 1)
         });
 
         let list = ListView::new(list_builder, self.data.len());
@@ -83,8 +83,8 @@ struct ListItemWidget {
     pub hop_max_total: u32,
 }
 
-impl Widget for ListItemWidget {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for ListItemWidget {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let max_online_digits = self.hop_max_online.checked_ilog10().unwrap_or(0) as u16 + 1;
         let max_total_digits = self.hop_max_total.checked_ilog10().unwrap_or(0) as u16 + 1;
 
@@ -111,18 +111,18 @@ impl Widget for ListItemWidget {
         let total_width: usize = (gauge_area.width as f32 * total_percent / 100.0).round() as usize;
 
         Line::from(vec![
-            Span::from("■".repeat(online_width)).green(),
+            Span::from("■".repeat(online_width)).success(palette),
             Span::from("■".repeat(total_width.saturating_sub(online_width)))
-                .dark_gray()
+                .muted(palette)
                 .dim(),
         ])
         .render(gauge_area, buf);
 
-        Line::from(Span::from(self.online.to_string()).green())
+        Line::from(Span::from(self.online.to_string()).success(palette))
             .right_aligned()
             .render(online_area, buf);
 
-        Line::from(Span::from(self.total.to_string()).dark_gray())
+        Line::from(Span::from(self.total.to_string()).muted(palette))
             .right_aligned()
             .render(total_area, buf);
     }

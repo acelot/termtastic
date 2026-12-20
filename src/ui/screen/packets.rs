@@ -187,6 +187,7 @@ impl Screen for Packets {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
         self.sync_selection(state);
 
         let is_any_popup_visible = self.popup_record.is_some() || state.nodeinfo_key.is_some();
@@ -210,24 +211,26 @@ impl Screen for Packets {
             .areas(header_area.resize(Size::new(header_area.width - 2, header_area.height)));
 
         Span::from("TRANS")
-            .magenta()
+            .accent(&palette)
             .render(header_transport_area, frame.buffer_mut());
 
         Span::from("FROM")
-            .magenta()
+            .accent(&palette)
             .render(header_from_area, frame.buffer_mut());
 
-        Span::from("TO").magenta().render(header_to_area, frame.buffer_mut());
+        Span::from("TO")
+            .accent(&palette)
+            .render(header_to_area, frame.buffer_mut());
 
         Span::from("PORTNUM")
-            .magenta()
+            .accent(&palette)
             .render(header_port_area, frame.buffer_mut());
 
         Span::from("PAYLOAD")
-            .magenta()
+            .accent(&palette)
             .render(header_payload_area, frame.buffer_mut());
 
-        Line::from(Span::from("TIME").magenta())
+        Line::from(Span::from("TIME").accent(&palette))
             .right_aligned()
             .render(header_time_area, frame.buffer_mut());
 
@@ -247,11 +250,11 @@ impl Screen for Packets {
                     is_selected: context.is_selected,
                 };
 
-                (item, 1)
+                (Themed::new(item, &palette), 1)
             });
 
             let list = ListView::new(list_builder, state.mesh_packets_log.len())
-                .scrollbar(default_scrollbar())
+                .scrollbar(default_scrollbar(&palette))
                 .infinite_scrolling(false)
                 .add_modifier(if is_any_popup_visible {
                     Modifier::DIM
@@ -261,7 +264,7 @@ impl Screen for Packets {
 
             list.render(list_area, frame.buffer_mut(), &mut self.list_state);
         } else {
-            PlaceholderWidget::dark_gray("no packets to show").render(list_area, frame.buffer_mut());
+            PlaceholderWidget::dark_gray("no packets to show").render(list_area, frame.buffer_mut(), &palette);
         }
 
         if let Some(record) = &self.popup_record {
@@ -276,12 +279,12 @@ impl Screen for Packets {
                 .title(" expanded view ")
                 .borders(Borders::ALL)
                 .border_type(BorderType::Thick)
-                .border_style(Style::new().white())
+                .border_style(Style::new().foreground(&palette))
                 .padding(Padding::symmetric(1, 0));
 
             let popup_block_area = popup_block.inner(popup_area);
 
-            Clear.render(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut());
+            clear_area(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut(), &palette);
             popup_block.render(popup_area, frame.buffer_mut());
 
             let [popup_header_area, popup_content_area] =
@@ -296,11 +299,11 @@ impl Screen for Packets {
             .areas(popup_header_area);
 
             Span::from("PACKET")
-                .magenta()
+                .accent(&palette)
                 .render(popup_header_packet_area, frame.buffer_mut());
 
             Span::from("PAYLOAD")
-                .magenta()
+                .accent(&palette)
                 .render(popup_header_payload_area, frame.buffer_mut());
 
             let payload = match &record.mesh_packet.variant {
@@ -342,7 +345,7 @@ impl Screen for Packets {
             let mut scroll_view = ScrollView::new(content_size)
                 .horizontal_scrollbar_visibility(ScrollbarVisibility::Never)
                 .vertical_scrollbar_symbols(DEFAULT_SCROLLBAR_SET)
-                .vertical_scrollbar_style(Style::new().dark_gray());
+                .vertical_scrollbar_style(Style::new().muted(&palette));
 
             scroll_view.render_widget(packet_paragraph, scrollview_packet_area);
             scroll_view.render_widget(payload_paragraph, scrollview_payload_area);
@@ -364,8 +367,8 @@ struct MeshPacketLogRecordWidget<'a> {
     pub is_selected: bool,
 }
 
-impl<'a> Widget for MeshPacketLogRecordWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for MeshPacketLogRecordWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let area = area.resize(Size::new(area.width - 2, area.height));
 
         let block = Block::new().add_modifier(if self.is_selected {
@@ -398,7 +401,7 @@ impl<'a> Widget for MeshPacketLogRecordWidget<'a> {
             TransportMechanism::TransportLoraAlt1 => ("LORA1", None),
             TransportMechanism::TransportLoraAlt2 => ("LORA2", None),
             TransportMechanism::TransportLoraAlt3 => ("LORA3", None),
-            TransportMechanism::TransportMqtt => ("MQTT", Some(Style::new().cyan())),
+            TransportMechanism::TransportMqtt => ("MQTT", Some(Style::new().info(palette))),
             TransportMechanism::TransportUnicastUdp => ("UCAST", None),
             TransportMechanism::TransportMulticastUdp => ("MCAST", None),
         };
@@ -412,35 +415,39 @@ impl<'a> Widget for MeshPacketLogRecordWidget<'a> {
         transport_span.render(transport_area, buf);
 
         if let Some(from_node) = self.from {
-            short_name_to_span(from_node, Some(from_node.key) == self.my_node_key).render(from_area, buf);
+            short_name_to_span(from_node, Some(from_node.key) == self.my_node_key, palette).render(from_area, buf);
         } else {
             Span::from("UNKNOWN").dim().render(from_area, buf);
         }
 
         if let Some(to_node) = self.to {
-            short_name_to_span(to_node, Some(to_node.key) == self.my_node_key).render(to_area, buf);
+            short_name_to_span(to_node, Some(to_node.key) == self.my_node_key, palette).render(to_area, buf);
         } else {
-            Span::from("BROADCAST").green().render(to_area, buf);
+            Span::from("BROADCAST").success(palette).render(to_area, buf);
         }
 
         match &self.record.mesh_packet.variant {
             MeshPacketVariant::Decoded { data, app } => {
                 Span::from(data.portnum().as_str_name().replace("_APP", ""))
-                    .blue()
+                    .primary(palette)
                     .render(port_area, buf);
 
                 Span::from(format!("{:?}", app)).render(payload_area, buf);
             }
             MeshPacketVariant::Undecoded { data, error } => {
                 Span::from(data.portnum().as_str_name().replace("_APP", ""))
-                    .blue()
+                    .primary(palette)
                     .render(port_area, buf);
 
-                Line::from(vec![Span::from("UNDECODED:").red(), Span::from(" "), Span::from(error)])
-                    .render(payload_area, buf);
+                Line::from(vec![
+                    Span::from("UNDECODED:").error(palette),
+                    Span::from(" "),
+                    Span::from(error),
+                ])
+                .render(payload_area, buf);
             }
             MeshPacketVariant::Encrypted { data } => {
-                Span::from("ENCRYPTED").yellow().render(port_area, buf);
+                Span::from("ENCRYPTED").warning(palette).render(port_area, buf);
 
                 Span::from(bytes_to_spaced_hex(data.as_slice()))
                     .dim()

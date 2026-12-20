@@ -187,14 +187,15 @@ impl TracerouteService {
                     route_back,
                 });
             }
-            MeshPacketVariant::Undecoded { data, .. } if Some(packet.from) == my_node_key
-                && data.portnum() == protobufs::PortNum::TracerouteApp => {
-                    let _ = self.state_action_tx.send(StateAction::TracerouteStart {
-                        node_key: packet.to,
-                        message_id: packet.id,
-                        datetime: Timestamp::now(),
-                    });
-                }
+            MeshPacketVariant::Undecoded { data, .. }
+                if Some(packet.from) == my_node_key && data.portnum() == protobufs::PortNum::TracerouteApp =>
+            {
+                let _ = self.state_action_tx.send(StateAction::TracerouteStart {
+                    node_key: packet.to,
+                    message_id: packet.id,
+                    datetime: Timestamp::now(),
+                });
+            }
             _ => {}
         }
     }

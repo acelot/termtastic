@@ -1,6 +1,8 @@
 use crate::types::*;
+use crate::ui::theme::Theme;
 use jiff::Timestamp;
 use meshtastic::protobufs::DeviceMetrics;
+use nameof::name_of;
 use ordermap::{OrderMap, OrderSet};
 use semver::Version;
 use std::{
@@ -75,6 +77,7 @@ pub struct State {
     pub splash_logo_t: Instant,
     pub splash_logo: bool,
     pub terminal_title: Option<String>,
+    pub theme_preview: Option<Theme>,
     pub toast_queue: VecDeque<Toast>,
     pub toast_t: Instant,
     pub toast: Option<Toast>,
@@ -149,6 +152,7 @@ impl Default for State {
             splash_logo_t: Instant::now(),
             splash_logo: false,
             terminal_title: None,
+            theme_preview: None,
             toast_queue: VecDeque::default(),
             toast_t: Instant::now(),
             toast: None,
@@ -203,7 +207,26 @@ impl State {
         self.settings_form_is_changed = default_state.settings_form_is_changed;
         self.settings_form_original_data = default_state.settings_form_original_data;
         self.settings_form_state = default_state.settings_form_state;
+        self.theme_preview = default_state.theme_preview;
         self.traceroutes = default_state.traceroutes;
+    }
+
+    pub fn theme(&self) -> Theme {
+        if let Some(theme) = self.theme_preview {
+            return theme;
+        }
+
+        if let SettingsFormState::Loaded { id: FormId::AppUi, .. } = &self.settings_form_state
+            && let Some(FormValue::String(value)) = self
+                .settings_form_data
+                .as_ref()
+                .and_then(|data| data.get(name_of!(theme in AppUiConfig)))
+            && let Ok(theme) = value.parse::<Theme>()
+        {
+            return theme;
+        }
+
+        self.app_ui_config.theme
     }
 
     pub fn is_my_node(&self, node_key: u32) -> bool {

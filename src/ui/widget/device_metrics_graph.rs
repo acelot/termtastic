@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use std::{collections::VecDeque, ops::Deref, time::Duration};
 
 use jiff::Timestamp;
@@ -23,15 +25,12 @@ impl<'a> DeviceMetricsGraphWidget<'a> {
     }
 }
 
-impl<'a> Widget for DeviceMetricsGraphWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl<'a> ThemedWidget for DeviceMetricsGraphWidget<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0))
             .title_top(" device metrics graph ");
 
@@ -39,7 +38,7 @@ impl<'a> Widget for DeviceMetricsGraphWidget<'a> {
         block.render(area, buf);
 
         if self.data.is_empty() {
-            PlaceholderWidget::dark_gray("no data").render(block_area, buf);
+            PlaceholderWidget::dark_gray("no data").render(block_area, buf, palette);
             return;
         }
 
@@ -72,14 +71,14 @@ impl<'a> Widget for DeviceMetricsGraphWidget<'a> {
             .name("channel util")
             .marker(Marker::Braille)
             .graph_type(GraphType::Scatter)
-            .style(Color::Green)
+            .style(Style::new().success(palette))
             .data(ch_util.as_slice());
 
         let dataset_air_util_tx = Dataset::default()
             .name("air util tx")
             .marker(Marker::Braille)
             .graph_type(GraphType::Scatter)
-            .style(Color::Yellow)
+            .style(Style::new().warning(palette))
             .data(air_util_tx.as_slice());
 
         let x_axis_parts = if block_area.width < 100 {
@@ -104,7 +103,7 @@ impl<'a> Widget for DeviceMetricsGraphWidget<'a> {
             .unwrap_or(100.0);
 
         let y_axis = Axis::default()
-            .title("%".blue())
+            .title("%".primary(palette))
             .bounds([0.0, y_axis_max])
             .labels((0..=2).map(|i| format!("{}", y_axis_max / 2.0 * i as f64)));
 
@@ -114,14 +113,14 @@ impl<'a> Widget for DeviceMetricsGraphWidget<'a> {
             .render(v[0], buf);
 
         Line::from(vec![
-            Span::from("· channel util").green(),
-            Span::from(" (current=").dark_gray(),
+            Span::from("· channel util").success(palette),
+            Span::from(" (current=").muted(palette),
             Span::from(format!("{:.2}%", current.data.channel_utilization())),
-            Span::from(")   ").dark_gray(),
-            Span::from("· air util tx").yellow(),
-            Span::from(" (current=").dark_gray(),
+            Span::from(")   ").muted(palette),
+            Span::from("· air util tx").warning(palette),
+            Span::from(" (current=").muted(palette),
             Span::from(format!("{:.2}%", current.data.air_util_tx())),
-            Span::from(")").dark_gray(),
+            Span::from(")").muted(palette),
         ])
         .render(v[1], buf);
     }

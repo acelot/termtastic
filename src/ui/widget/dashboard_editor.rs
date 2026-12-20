@@ -1,9 +1,13 @@
+use crate::ui::helpers::clear_area;
+use crate::ui::theme::{Palette, ThemedStylize};
+use crate::ui::theme::{Themed, ThemedStatefulWidget, ThemedWidget};
+
 use std::sync::LazyLock;
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::{
     prelude::*,
-    widgets::{Block, BorderType, Clear, Padding, Paragraph, StatefulWidget},
+    widgets::{Block, BorderType, Padding, Paragraph, StatefulWidget},
 };
 use tui_widget_list::{ListBuilder, ListState, ListView};
 
@@ -325,10 +329,10 @@ fn next_columns(columns: &DashboardLayoutColumns) -> DashboardLayoutColumns {
 
 pub struct DashboardEditorWidget;
 
-impl StatefulWidget for DashboardEditorWidget {
+impl ThemedStatefulWidget for DashboardEditorWidget {
     type State = DashboardEditorState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let popup_area = area.centered(Constraint::Max(80), Constraint::Max(20));
 
         let popup_block = Block::bordered()
@@ -337,7 +341,9 @@ impl StatefulWidget for DashboardEditorWidget {
             .title(Line::from(
                 [
                     Some(Span::from(" dashboard editor ")),
-                    state.is_changed().then_some(Span::from("* press <s> to save ").cyan()),
+                    state
+                        .is_changed()
+                        .then_some(Span::from("* press <s> to save ").info(palette)),
                 ]
                 .into_iter()
                 .flatten()
@@ -346,7 +352,7 @@ impl StatefulWidget for DashboardEditorWidget {
 
         let popup_block_area = popup_block.inner(popup_area);
 
-        Clear.render(popup_area.outer(Margin::new(1, 0)), buf);
+        clear_area(popup_area.outer(Margin::new(1, 0)), buf, palette);
         popup_block.render(popup_area, buf);
 
         let rows = &state.layout.rows;
@@ -354,15 +360,15 @@ impl StatefulWidget for DashboardEditorWidget {
         if rows.is_empty() {
             PlaceholderWidget::new(
                 Paragraph::new(vec![
-                    Line::from(" NO ROWS ").white().on_dark_gray(),
+                    Line::from(" NO ROWS ").badge_muted(palette),
                     Line::from(""),
-                    Line::from("press <a> to add a new one").dark_gray(),
-                    Line::from("OR").dark_gray().dim(),
-                    Line::from("press <d> to reset to default").dark_gray(),
+                    Line::from("press <a> to add a new one").muted(palette),
+                    Line::from("OR").muted(palette).dim(),
+                    Line::from("press <d> to reset to default").muted(palette),
                 ])
                 .centered(),
             )
-            .render(area, buf);
+            .render(area, buf, palette);
 
             return;
         }
@@ -381,17 +387,17 @@ impl StatefulWidget for DashboardEditorWidget {
                 selected_cell,
             };
 
-            (widget, 3)
+            (Themed::new(widget, palette), 3)
         });
 
         let list = ListView::new(list_builder, rows.len())
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar());
+            .scrollbar(default_scrollbar(palette));
 
         list.render(popup_block_area, buf, &mut state.list_state);
 
         if let Some(dropdown) = state.widget_dropdown.as_mut() {
-            PopupDropdownWidget::new(30).render(popup_block_area, buf, dropdown);
+            PopupDropdownWidget::new(30).render(popup_block_area, buf, dropdown, palette);
         }
     }
 }
@@ -403,8 +409,8 @@ struct DashboardEditorRowWidget<'a> {
     selected_cell: usize,
 }
 
-impl Widget for DashboardEditorRowWidget<'_> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for DashboardEditorRowWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let [row_number_area, _, cells_area, _, height_area, _] = Layout::horizontal([
             Constraint::Length(4),
             Constraint::Length(1),
@@ -428,9 +434,9 @@ impl Widget for DashboardEditorRowWidget<'_> {
 
         Line::from(
             Span::from(format!(" {:02} ", self.row_number)).style(if self.is_selected_row {
-                Style::new().black().on_magenta()
+                Style::new().badge_accent(palette)
             } else {
-                Style::new().magenta()
+                Style::new().accent(palette)
             }),
         )
         .right_aligned()
@@ -447,10 +453,10 @@ impl Widget for DashboardEditorRowWidget<'_> {
             let is_selected_cell = self.is_selected_row && index == self.selected_cell;
 
             let border_style = match (cell.widget, is_selected_cell) {
-                (DashboardWidget::Empty, false) => Style::new().dark_gray().dim(),
-                (DashboardWidget::Empty, true) => Style::new().yellow(),
-                (_, true) => Style::new().yellow(),
-                (_, false) => Style::new().dark_gray(),
+                (DashboardWidget::Empty, false) => Style::new().muted(palette).dim(),
+                (DashboardWidget::Empty, true) => Style::new().warning(palette),
+                (_, true) => Style::new().warning(palette),
+                (_, false) => Style::new().muted(palette),
             };
 
             let cell_block = Block::bordered()
@@ -463,9 +469,9 @@ impl Widget for DashboardEditorRowWidget<'_> {
             cell_block.render(cell_area, buf);
 
             let text_style = match (cell.widget, is_selected_cell) {
-                (DashboardWidget::Empty, false) => Style::new().dark_gray().dim(),
-                (DashboardWidget::Empty, true) => Style::new().dark_gray(),
-                (_, true) => Style::new().yellow().bold(),
+                (DashboardWidget::Empty, false) => Style::new().muted(palette).dim(),
+                (DashboardWidget::Empty, true) => Style::new().muted(palette),
+                (_, true) => Style::new().warning(palette).bold(),
                 (_, false) => Style::new(),
             };
 
@@ -481,9 +487,9 @@ impl Widget for DashboardEditorRowWidget<'_> {
 
         Line::from(
             Span::from(format!(" H:{:02} ", self.row.height)).style(if self.is_selected_row {
-                Style::new().black().on_green()
+                Style::new().badge_success(palette)
             } else {
-                Style::new().green()
+                Style::new().success(palette)
             }),
         )
         .render(height_block_area, buf);

@@ -1,9 +1,11 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use itertools::Itertools;
 use jiff::Timestamp;
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style, Stylize},
+    style::{Modifier, Style, Stylize},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Padding, Widget},
 };
@@ -18,8 +20,8 @@ pub struct TracerouteWidget<'a> {
     pub is_selected: bool,
 }
 
-impl<'a> Widget for TracerouteWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for TracerouteWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let area = Rect::new(area.x, area.y, area.width, 2);
 
         let block = Block::new()
@@ -30,11 +32,11 @@ impl<'a> Widget for TracerouteWidget<'a> {
             } else {
                 BorderType::Plain
             })
-            .border_style(Style::new().fg(if self.is_selected {
-                Color::Yellow
+            .border_style(if self.is_selected {
+                Style::new().border_focused(palette)
             } else {
-                Color::DarkGray
-            }));
+                Style::new().border(palette)
+            });
 
         let block_area = block.inner(area);
         block.render(area, buf);
@@ -52,12 +54,15 @@ impl<'a> Widget for TracerouteWidget<'a> {
 
         // state
         (match &self.item.state {
-            TracerouteState::Started => Span::from("pending...").yellow(),
-            TracerouteState::RoutingError => delivery_state_to_span(Some(&DeliveryState::RoutingError(
-                self.item.routing_error.expect("should be Some"),
-            ))),
-            TracerouteState::TimedOut => Span::from("timed out").dark_gray(),
-            TracerouteState::Finished => Span::from("finished").green(),
+            TracerouteState::Started => Span::from("pending...").warning(palette),
+            TracerouteState::RoutingError => delivery_state_to_span(
+                Some(&DeliveryState::RoutingError(
+                    self.item.routing_error.expect("should be Some"),
+                )),
+                palette,
+            ),
+            TracerouteState::TimedOut => Span::from("timed out").muted(palette),
+            TracerouteState::Finished => Span::from("finished").success(palette),
         })
         .add_modifier(if self.is_selected {
             Modifier::BOLD
@@ -67,18 +72,21 @@ impl<'a> Widget for TracerouteWidget<'a> {
         .render(v0_h[0], buf);
 
         // date
-        Line::from(humanize_time_delta(Timestamp::now().duration_since(self.item.datetime)))
-            .right_aligned()
-            .render(v0_h[2], buf);
+        Line::from(humanize_time_delta(
+            Timestamp::now().duration_since(self.item.datetime),
+            palette,
+        ))
+        .right_aligned()
+        .render(v0_h[2], buf);
 
         // towards
         Line::from(
-            vec![Span::from("twrd ").dark_gray()]
+            vec![Span::from("twrd ").muted(palette)]
                 .into_iter()
                 .chain(if !self.item.route_towards.is_empty() {
-                    hops_to_spans(&self.item.route_towards, false)
+                    hops_to_spans(&self.item.route_towards, false, palette)
                 } else {
-                    vec![Span::from("no data").dark_gray().dim()]
+                    vec![Span::from("no data").muted(palette).dim()]
                 })
                 .collect_vec(),
         )
@@ -86,12 +94,12 @@ impl<'a> Widget for TracerouteWidget<'a> {
 
         // back
         Line::from(
-            vec![Span::from("back ").dark_gray()]
+            vec![Span::from("back ").muted(palette)]
                 .into_iter()
                 .chain(if !self.item.route_back.is_empty() {
-                    hops_to_spans(&self.item.route_back, false)
+                    hops_to_spans(&self.item.route_back, false, palette)
                 } else {
-                    vec![Span::from("no data").dark_gray().dim()]
+                    vec![Span::from("no data").muted(palette).dim()]
                 })
                 .collect_vec(),
         )
@@ -99,7 +107,7 @@ impl<'a> Widget for TracerouteWidget<'a> {
 
         // time
         Line::from(vec![
-            Span::from("rtt ").dark_gray(),
+            Span::from("rtt ").muted(palette),
             Span::from(humanize_uptime(if self.item.state == TracerouteState::Started {
                 Timestamp::now().duration_since(self.item.datetime).as_secs().max(0) as u32
             } else {

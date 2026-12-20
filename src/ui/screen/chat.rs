@@ -98,6 +98,8 @@ impl<'a> Screen for Chat<'a> {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
+
         if state.active_chat.is_some() {
             self.messenger_screen.render(state, frame, area, emit);
             return;
@@ -106,7 +108,7 @@ impl<'a> Screen for Chat<'a> {
         self.list_state.fix_selection(state.chats.len());
 
         if state.chats.is_empty() {
-            PlaceholderWidget::dark_gray("no channels").render(area, frame.buffer_mut());
+            PlaceholderWidget::dark_gray("no channels").render(area, frame.buffer_mut(), &palette);
             return;
         }
 
@@ -132,7 +134,7 @@ impl<'a> Screen for Chat<'a> {
             let item = ChannelWidget {
                 chat,
                 chat_type,
-                chat_name_spans: chat_to_spans(chat, state),
+                chat_name_spans: chat_to_spans(chat, state, &palette),
                 last_message,
                 last_message_node,
                 unread_messages_count,
@@ -142,12 +144,12 @@ impl<'a> Screen for Chat<'a> {
                 is_selected: context.is_selected,
             };
 
-            (item, 4)
+            (Themed::new(item, &palette), 4)
         });
 
         let list = ListView::new(list_builder, state.chats.len())
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar());
+            .scrollbar(default_scrollbar(&palette));
 
         list.render(area, frame.buffer_mut(), &mut self.list_state);
 
@@ -161,9 +163,9 @@ impl<'a> Screen for Chat<'a> {
                 "confirm",
                 "cancel",
                 40,
-                Color::Red,
+                Style::new().error(&palette),
             )
-            .render(area, frame.buffer_mut());
+            .render(area, frame.buffer_mut(), &palette);
         }
     }
 }
@@ -179,11 +181,8 @@ struct ChannelWidget<'a> {
     pub is_selected: bool,
 }
 
-impl<'a> Widget for ChannelWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for ChannelWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let area = Rect {
             x: area.x,
             y: area.y,
@@ -197,11 +196,11 @@ impl<'a> Widget for ChannelWidget<'a> {
             } else {
                 BorderType::Plain
             })
-            .border_style(Style::new().fg(if self.is_selected {
-                Color::Yellow
+            .border_style(if self.is_selected {
+                Style::new().border_focused(palette)
             } else {
-                Color::DarkGray
-            }))
+                Style::new().border(palette)
+            })
             .padding(Padding::symmetric(1, 0));
 
         let block_area = block.inner(area);
@@ -216,43 +215,39 @@ impl<'a> Widget for ChannelWidget<'a> {
 
         if self.unread_messages_count > 0 {
             chat_name_line.push_span(Span::from(" "));
-            chat_name_line.push_span(
-                Span::from(format!(" {} ", self.unread_messages_count))
-                    .white()
-                    .on_blue(),
-            );
+            chat_name_line.push_span(Span::from(format!(" {} ", self.unread_messages_count)).badge_primary(palette));
         }
 
         chat_name_line.render(v0_h[0], buf);
 
         Line::from(self.chat_type)
-            .magenta()
+            .accent(palette)
             .right_aligned()
             .render(v0_h[1], buf);
 
         // second line
-        let message_color = if self.unread_messages_count > 0 {
-            Color::White
+        let message_style = if self.unread_messages_count > 0 {
+            Style::new().foreground(palette)
         } else {
-            Color::DarkGray
+            Style::new().muted(palette)
         };
 
         let message_spans = match (self.chat, self.last_message_node, self.last_message) {
             (crate::types::Chat::Direct(_), _, Some(message)) => {
-                vec![Span::from(message.text_oneline().strip_images()).fg(message_color)]
+                vec![Span::from(message.text_oneline().strip_images()).style(message_style)]
             }
             (_, None, Some(message)) => {
                 vec![
-                    short_name_to_span(&UNKNOWN_NODE, false),
+                    short_name_to_span(&UNKNOWN_NODE, false, palette),
                     Span::from(" "),
-                    Span::from(message.text_oneline().strip_images()).fg(message_color),
+                    Span::from(message.text_oneline().strip_images()).style(message_style),
                 ]
             }
             (_, Some(node), Some(message)) => {
                 vec![
-                    short_name_to_span(node, self.is_last_message_node_my),
+                    short_name_to_span(node, self.is_last_message_node_my, palette),
                     Span::from(" "),
-                    Span::from(message.text_oneline().strip_images()).fg(message_color),
+                    Span::from(message.text_oneline().strip_images()).style(message_style),
                 ]
             }
             (_, _, None) => {
@@ -263,13 +258,9 @@ impl<'a> Widget for ChannelWidget<'a> {
         Line::from(message_spans).render(v1_h[0], buf);
 
         Line::from(if let Some(message) = self.last_message {
-            Span::from(humanize_datetime(to_local(message.datetime))).fg(if self.unread_messages_count > 0 {
-                Color::Reset
-            } else {
-                Color::DarkGray
-            })
+            Span::from(humanize_datetime(to_local(message.datetime))).style(message_style)
         } else {
-            Span::from("no messages").dark_gray()
+            Span::from("no messages").muted(palette)
         })
         .right_aligned()
         .render(v1_h[1], buf);

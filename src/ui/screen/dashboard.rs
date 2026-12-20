@@ -89,6 +89,7 @@ impl Screen for Dashboard {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
         let rows: Vec<u16> = state
             .dashboard_layout
             .rows
@@ -97,14 +98,18 @@ impl Screen for Dashboard {
             .collect();
 
         if rows.is_empty() {
-            PlaceholderWidget::dark_gray("empty dashboard, press <e> to edit").render(area, frame.buffer_mut());
+            PlaceholderWidget::dark_gray("empty dashboard, press <e> to edit").render(
+                area,
+                frame.buffer_mut(),
+                &palette,
+            );
         } else {
             let content_size = Size::new(area.width.saturating_sub(2), rows.iter().sum());
 
             let mut scroll_view = ScrollView::new(content_size)
                 .horizontal_scrollbar_visibility(ScrollbarVisibility::Never)
                 .vertical_scrollbar_symbols(DEFAULT_SCROLLBAR_SET)
-                .vertical_scrollbar_style(Style::new().dark_gray());
+                .vertical_scrollbar_style(Style::new().muted(&palette));
 
             let v = Layout::vertical(Constraint::from_lengths(rows)).split(Rect::new(
                 0,
@@ -117,22 +122,22 @@ impl Screen for Dashboard {
                 match &row.columns {
                     DashboardLayoutColumns::C111(c1, c2, c3) => {
                         let [a1, a2, a3] = Layout::horizontal(Constraint::from_fills([1, 1, 1])).areas(v[i]);
-                        render_widget(c1.widget, state, &mut scroll_view, a1);
-                        render_widget(c2.widget, state, &mut scroll_view, a2);
-                        render_widget(c3.widget, state, &mut scroll_view, a3);
+                        render_widget(c1.widget, state, &mut scroll_view, a1, &palette);
+                        render_widget(c2.widget, state, &mut scroll_view, a2, &palette);
+                        render_widget(c3.widget, state, &mut scroll_view, a3, &palette);
                     }
                     DashboardLayoutColumns::C12(c1, c2) => {
                         let [a1, a2] = Layout::horizontal(Constraint::from_fills([1, 2])).areas(v[i]);
-                        render_widget(c1.widget, state, &mut scroll_view, a1);
-                        render_widget(c2.widget, state, &mut scroll_view, a2);
+                        render_widget(c1.widget, state, &mut scroll_view, a1, &palette);
+                        render_widget(c2.widget, state, &mut scroll_view, a2, &palette);
                     }
                     DashboardLayoutColumns::C21(c1, c2) => {
                         let [a1, a2] = Layout::horizontal(Constraint::from_fills([2, 1])).areas(v[i]);
-                        render_widget(c1.widget, state, &mut scroll_view, a1);
-                        render_widget(c2.widget, state, &mut scroll_view, a2);
+                        render_widget(c1.widget, state, &mut scroll_view, a1, &palette);
+                        render_widget(c2.widget, state, &mut scroll_view, a2, &palette);
                     }
                     DashboardLayoutColumns::C3(c1) => {
-                        render_widget(c1.widget, state, &mut scroll_view, v[i]);
+                        render_widget(c1.widget, state, &mut scroll_view, v[i], &palette);
                     }
                 }
             }
@@ -149,46 +154,76 @@ impl Screen for Dashboard {
         }
 
         if let Some(editor_state) = self.editor_state.as_mut() {
-            DashboardEditorWidget.render(area, frame.buffer_mut(), editor_state);
+            DashboardEditorWidget.render(area, frame.buffer_mut(), editor_state, &palette);
         }
     }
 }
 
-fn render_widget(widget: DashboardWidget, state: &State, scroll_view: &mut ScrollView, area: Rect) {
+fn render_widget(widget: DashboardWidget, state: &State, scroll_view: &mut ScrollView, area: Rect, palette: &Palette) {
     match widget {
-        DashboardWidget::Clock => scroll_view.render_widget(ClockWidget, area),
+        DashboardWidget::Clock => scroll_view.render_widget(Themed::new(ClockWidget, palette), area),
         DashboardWidget::DeviceMetricsGraph => {
-            scroll_view.render_widget(DeviceMetricsGraphWidget::new(state.into()), area)
+            scroll_view.render_widget(Themed::new(DeviceMetricsGraphWidget::new(state.into()), palette), area)
         }
         DashboardWidget::EnvironmentMetrics => {
-            scroll_view.render_widget(EnvironmentMetricsWidget::new(state.into()), area)
+            scroll_view.render_widget(Themed::new(EnvironmentMetricsWidget::new(state.into()), palette), area)
         }
         DashboardWidget::Empty => scroll_view.render_widget(
-            PlaceholderWidget::new(Paragraph::new("<empty>").dark_gray().dim().centered()),
+            Themed::new(
+                PlaceholderWidget::new(Paragraph::new("<empty>").muted(palette).dim().centered()),
+                palette,
+            ),
             area,
         ),
         DashboardWidget::FarthestNode => {
             let data: NodeDistanceWidgetData = state.into();
-            scroll_view.render_widget(NodeDistanceWidget::new(NodeDistanceWidgetMode::Farthest, &data), area);
+            scroll_view.render_widget(
+                Themed::new(
+                    NodeDistanceWidget::new(NodeDistanceWidgetMode::Farthest, &data),
+                    palette,
+                ),
+                area,
+            );
         }
         DashboardWidget::HardwareDistribution => {
             let mut widget_state = HardwareDistributionWidgetState::default();
-            scroll_view.render_stateful_widget(HardwareDistributionWidget::new(state.into()), area, &mut widget_state);
+            scroll_view.render_stateful_widget(
+                Themed::new(HardwareDistributionWidget::new(state.into()), palette),
+                area,
+                &mut widget_state,
+            );
         }
         DashboardWidget::HopsDistribution => {
             let mut widget_state = HopsDistributionWidgetState::default();
-            scroll_view.render_stateful_widget(HopsDistributionWidget::new(state.into()), area, &mut widget_state);
+            scroll_view.render_stateful_widget(
+                Themed::new(HopsDistributionWidget::new(state.into()), palette),
+                area,
+                &mut widget_state,
+            );
         }
-        DashboardWidget::MyNode => scroll_view.render_widget(MyNodeWidget::new(state.into()), area),
+        DashboardWidget::MyNode => {
+            scroll_view.render_widget(Themed::new(MyNodeWidget::new(state.into()), palette), area)
+        }
         DashboardWidget::NearestNode => {
             let data: NodeDistanceWidgetData = state.into();
-            scroll_view.render_widget(NodeDistanceWidget::new(NodeDistanceWidgetMode::Nearest, &data), area);
+            scroll_view.render_widget(
+                Themed::new(NodeDistanceWidget::new(NodeDistanceWidgetMode::Nearest, &data), palette),
+                area,
+            );
         }
-        DashboardWidget::OnlineNodes => scroll_view.render_widget(OnlineNodesWidget::new(state.into()), area),
+        DashboardWidget::OnlineNodes => {
+            scroll_view.render_widget(Themed::new(OnlineNodesWidget::new(state.into()), palette), area)
+        }
         DashboardWidget::RoleDistribution => {
             let mut widget_state = RoleDistributionWidgetState::default();
-            scroll_view.render_stateful_widget(RoleDistributionWidget::new(state.into()), area, &mut widget_state)
+            scroll_view.render_stateful_widget(
+                Themed::new(RoleDistributionWidget::new(state.into()), palette),
+                area,
+                &mut widget_state,
+            )
         }
-        DashboardWidget::Uptime => scroll_view.render_widget(UptimeWidget::new(state.into()), area),
+        DashboardWidget::Uptime => {
+            scroll_view.render_widget(Themed::new(UptimeWidget::new(state.into()), palette), area)
+        }
     }
 }

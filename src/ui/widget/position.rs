@@ -1,9 +1,11 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use jiff::Timestamp;
 use meshtastic::protobufs::position::LocSource;
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Layout, Rect},
-    style::{Color, Style, Stylize},
+    style::{Style, Stylize},
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Padding, Widget},
 };
@@ -15,8 +17,8 @@ pub struct PositionWidget<'a> {
     pub is_selected: bool,
 }
 
-impl<'a> Widget for PositionWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for PositionWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let area = Rect::new(area.x, area.y, area.width, 2);
 
         let block = Block::new()
@@ -27,11 +29,11 @@ impl<'a> Widget for PositionWidget<'a> {
             } else {
                 BorderType::Plain
             })
-            .border_style(Style::new().fg(if self.is_selected {
-                Color::Yellow
+            .border_style(if self.is_selected {
+                Style::new().border_focused(palette)
             } else {
-                Color::DarkGray
-            }));
+                Style::new().border(palette)
+            });
 
         let block_area = block.inner(area);
         block.render(area, buf);
@@ -44,47 +46,50 @@ impl<'a> Widget for PositionWidget<'a> {
         // first line
         Line::from(vec![
             match self.item.position.location_source() {
-                LocSource::LocUnset => Span::from("POS ").dark_gray(),
-                LocSource::LocManual => Span::from("FIX ").yellow(),
-                LocSource::LocInternal => Span::from("INT ").green(),
-                LocSource::LocExternal => Span::from("EXT ").blue(),
+                LocSource::LocUnset => Span::from("POS ").muted(palette),
+                LocSource::LocManual => Span::from("FIX ").warning(palette),
+                LocSource::LocInternal => Span::from("INT ").success(palette),
+                LocSource::LocExternal => Span::from("EXT ").primary(palette),
             },
             Span::from(self.item.coordinates_as_str()),
         ])
         .render(v0_h[0], buf);
 
-        Line::from(humanize_time_delta(Timestamp::now().duration_since(self.item.datetime)))
-            .right_aligned()
-            .render(v0_h[2], buf);
+        Line::from(humanize_time_delta(
+            Timestamp::now().duration_since(self.item.datetime),
+            palette,
+        ))
+        .right_aligned()
+        .render(v0_h[2], buf);
 
         // second line
         Line::from(vec![
-            Span::from("alt ").dark_gray(),
+            Span::from("alt ").muted(palette),
             if let Some(alt) = self.item.position.altitude {
                 Span::from(format!("{} m", alt))
             } else {
-                Span::from("no data").dark_gray().dim()
+                Span::from("no data").muted(palette).dim()
             },
         ])
         .render(v1_h[0], buf);
 
         Line::from(vec![
-            Span::from("acc ").dark_gray(),
+            Span::from("acc ").muted(palette),
             if self.item.position.gps_accuracy > 0 {
                 Span::from(format!("{} m", self.item.position.gps_accuracy))
             } else {
-                Span::from("no data").dark_gray().dim()
+                Span::from("no data").muted(palette).dim()
             },
         ])
         .centered()
         .render(v1_h[1], buf);
 
         Line::from(vec![
-            Span::from("sat ").dark_gray(),
+            Span::from("sat ").muted(palette),
             if self.item.position.sats_in_view > 0 {
                 Span::from(self.item.position.sats_in_view.to_string())
             } else {
-                Span::from("no data").dark_gray().dim()
+                Span::from("no data").muted(palette).dim()
             },
         ])
         .right_aligned()

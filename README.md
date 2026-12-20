@@ -83,7 +83,7 @@
 - Dependency-free single-binary application
 - Fully asynchronous (Tokio channel-based)
 - Optimized for small screens (down to `70x21`)
-- Respects the user's terminal color scheme (no opinionated TrueColor colors)
+- Respects the user's terminal color scheme by default (optional bundled color themes)
 - Keyboard-centric UI navigation
 - Minimal use of emoji and non-ASCII characters in the UI
 - Small memory footprint (`~20KB`)
@@ -104,6 +104,7 @@
 - Position
 - Telemetry
 - Settings (all available sections, including module configs)
+- Color themes with live preview (Settings → UI → Color Theme)
 - Connection manager with auto-discovery (TCP, BLE, serial)
 - Dashboard with widgets: node info, uptime, online nodes, clock, hops stat, role stat, HW stat, device metrics stat, environment metrics stat
 - Dashboard layout editor with configurable rows, heights, columns, and widgets

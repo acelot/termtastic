@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use meshtastic::protobufs::HardwareModel;
 use ratatui::{
     prelude::*,
@@ -8,7 +10,7 @@ use crate::{
     state::State,
     types::{Device, Node},
     ui::{
-        helpers::{BatteryLevelColorExt, short_name_to_span},
+        helpers::{BatteryLevelStyleExt, short_name_to_span},
         widget::{DeviceWidget, PlaceholderWidget},
     },
 };
@@ -23,15 +25,12 @@ impl<'a> MyNodeWidget<'a> {
     }
 }
 
-impl<'a> Widget for MyNodeWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl<'a> ThemedWidget for MyNodeWidget<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0))
             .title_top(" node ");
 
@@ -39,7 +38,7 @@ impl<'a> Widget for MyNodeWidget<'a> {
         block.render(area, buf);
 
         let Some(node) = self.data.node else {
-            PlaceholderWidget::dark_gray("not connected").render(block_area, buf);
+            PlaceholderWidget::dark_gray("not connected").render(block_area, buf, palette);
             return;
         };
 
@@ -57,20 +56,24 @@ impl<'a> Widget for MyNodeWidget<'a> {
         let v6_h = Layout::horizontal([Constraint::Fill(1), Constraint::Length(1), Constraint::Fill(2)]).split(v[6]);
 
         if let Some(device) = self.data.device {
-            DeviceWidget::new(device, false, false).render(v[0], buf);
+            DeviceWidget::new(device, false, false).render(v[0], buf, palette);
         }
 
-        Line::from(short_name_to_span(node, true)).centered().render(v[2], buf);
+        Line::from(short_name_to_span(node, true, palette))
+            .centered()
+            .render(v[2], buf);
 
         if let Some(hw_model) = self.data.hw_model {
-            Line::from(Span::from(hw_model).magenta()).centered().render(v[4], buf);
+            Line::from(Span::from(hw_model).accent(palette))
+                .centered()
+                .render(v[4], buf);
         }
 
         if let Some(battery_level) = self.data.battery_level {
             let span = if battery_level > 100 {
-                Span::from("ϟ PWR").dark_gray()
+                Span::from("ϟ PWR").muted(palette)
             } else {
-                Span::from(format!("BAT {}%", battery_level)).fg(battery_level.battery_level_to_color())
+                Span::from(format!("BAT {}%", battery_level)).style(battery_level.battery_level_to_style(palette))
             };
 
             Line::from(span).render(v6_h[0], buf);
@@ -78,8 +81,8 @@ impl<'a> Widget for MyNodeWidget<'a> {
 
         if let Some(firmware_version) = self.data.firmware_version {
             Line::from(vec![
-                Span::from("v").dark_gray(),
-                Span::from(firmware_version).dark_gray(),
+                Span::from("v").muted(palette),
+                Span::from(firmware_version).muted(palette),
             ])
             .right_aligned()
             .render(v6_h[2], buf);

@@ -10,6 +10,7 @@ use crate::types::{
     FormItemKey, FormValue, LogRecord, MeshPacketLogRecord, Message, Node, NodePosition, NodeTelemetry,
     NodeTelemetryTyped, NodeUser, NodesSortBy, Toast, Traceroute, TracerouteItem,
 };
+use crate::ui::theme::Theme;
 
 #[derive(Debug, Clone, EnumProperty)]
 pub enum StateAction {
@@ -197,6 +198,8 @@ pub enum StateAction {
         key: FormItemKey,
         value: FormValue,
     },
+    #[strum(props(rebroadcast = false))]
+    ThemePreviewSet(Option<Theme>),
     AppUiConfigSet(AppUiConfig),
     AppGeneralConfigSet(AppGeneralConfig),
 }

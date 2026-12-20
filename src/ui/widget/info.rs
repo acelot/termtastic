@@ -1,7 +1,8 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    style::Stylize,
     text::{Line, Span},
     widgets::{Paragraph, Widget},
 };
@@ -21,11 +22,8 @@ impl<'a> InfoWidget<'a> {
     }
 }
 
-impl<'a> Widget for InfoWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
-        Paragraph::new(vec![Line::from(Span::from(self.title).dark_gray()), self.value]).render(area, buf);
+impl ThemedWidget for InfoWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
+        Paragraph::new(vec![Line::from(Span::from(self.title).muted(palette)), self.value]).render(area, buf);
     }
 }

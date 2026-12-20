@@ -27,7 +27,7 @@ impl<'a> Nodes<'a> {
         }
     }
 
-    fn render_filter_help(&mut self, area: Rect, buf: &mut Buffer) {
+    fn render_filter_help(&mut self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let popup_area = area.centered(Constraint::Length(54), Constraint::Length(16));
 
         let popup_block = Block::bordered()
@@ -37,7 +37,7 @@ impl<'a> Nodes<'a> {
 
         let popup_block_area = popup_block.inner(popup_area);
 
-        Clear.render(popup_area.outer(Margin::new(1, 0)), buf);
+        clear_area(popup_area.outer(Margin::new(1, 0)), buf, palette);
         popup_block.render(popup_area, buf);
 
         let h = Layout::horizontal([Constraint::Fill(1), Constraint::Length(1), Constraint::Length(1)])
@@ -48,64 +48,64 @@ impl<'a> Nodes<'a> {
                 Span::from("The nodes filter can accept one or more "),
                 Span::from("space-separated").bold(),
                 Span::from(" tokens. All tokens are applied using the logical "),
-                Span::from("AND").bold().blue(),
+                Span::from("AND").bold().primary(palette),
                 Span::from(" operator. Special tokens begin with the "),
-                Span::from("$").magenta(),
+                Span::from("$").accent(palette),
                 Span::from(" symbol; a\u{00A0}list of them is provided below:"),
             ]),
             Line::from(""),
             Line::from(vec![
-                Span::from("$online     ").magenta(),
+                Span::from("$online     ").accent(palette),
                 Span::from("show only online nodes"),
             ]),
             Line::from(vec![
-                Span::from("$offline    ").magenta(),
+                Span::from("$offline    ").accent(palette),
                 Span::from("show only offline nodes"),
             ]),
             Line::from(vec![
-                Span::from("$direct     ").magenta(),
+                Span::from("$direct     ").accent(palette),
                 Span::from("show only direct nodes"),
             ]),
             Line::from(vec![
-                Span::from("$remote     ").magenta(),
+                Span::from("$remote     ").accent(palette),
                 Span::from("show only nodes with hops > 0"),
             ]),
             Line::from(vec![
-                Span::from("$hops").magenta(),
-                Span::from("X      ").cyan(),
+                Span::from("$hops").accent(palette),
+                Span::from("X      ").info(palette),
                 Span::from("show only nodes with hops == "),
-                Span::from("X").cyan(),
+                Span::from("X").info(palette),
             ]),
             Line::from(vec![
-                Span::from("$favorite   ").magenta(),
+                Span::from("$favorite   ").accent(palette),
                 Span::from("show only favorite nodes"),
             ]),
             Line::from(vec![
-                Span::from("$ignored    ").magenta(),
+                Span::from("$ignored    ").accent(palette),
                 Span::from("show only ignored nodes"),
             ]),
             Line::from(vec![
-                Span::from("$muted      ").magenta(),
+                Span::from("$muted      ").accent(palette),
                 Span::from("show only muted nodes"),
             ]),
             Line::from(vec![
-                Span::from("$known      ").magenta(),
+                Span::from("$known      ").accent(palette),
                 Span::from("show only nodes with NodeInfo"),
             ]),
             Line::from(vec![
-                Span::from("$unknown    ").magenta(),
+                Span::from("$unknown    ").accent(palette),
                 Span::from("show only unknown nodes"),
             ]),
             Line::from(vec![
-                Span::from("$traceroute ").magenta(),
+                Span::from("$traceroute ").accent(palette),
                 Span::from("show only nodes with traceroute"),
             ]),
             Line::from(vec![
-                Span::from("$telemetry  ").magenta(),
+                Span::from("$telemetry  ").accent(palette),
                 Span::from("show only nodes with telemetry"),
             ]),
             Line::from(vec![
-                Span::from("$position   ").magenta(),
+                Span::from("$position   ").accent(palette),
                 Span::from("show only nodes with position"),
             ]),
         ])
@@ -119,7 +119,7 @@ impl<'a> Nodes<'a> {
 
         paragraph.render(h[0], buf);
 
-        default_scrollbar().render(h[2], buf, &mut self.filter_help_scroll_state);
+        default_scrollbar(palette).render(h[2], buf, &mut self.filter_help_scroll_state);
     }
 }
 
@@ -287,6 +287,8 @@ impl<'a> Screen for Nodes<'a> {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
+
         if self
             .list_state
             .selected
@@ -331,13 +333,13 @@ impl<'a> Screen for Nodes<'a> {
 
                 let height = item.height();
 
-                (item, height)
+                (Themed::new(item, &palette), height)
             });
 
             let list = ListView::new(list_builder, state.nodes_view.len())
                 .gap_size(if is_nodes_compact_mode { 0 } else { 1 })
                 .infinite_scrolling(false)
-                .scrollbar(default_scrollbar())
+                .scrollbar(default_scrollbar(&palette))
                 .add_modifier(if is_popup_visible {
                     Modifier::DIM
                 } else {
@@ -351,7 +353,7 @@ impl<'a> Screen for Nodes<'a> {
             } else {
                 "no nodes found"
             })
-            .render(list_area, frame.buffer_mut());
+            .render(list_area, frame.buffer_mut(), &palette);
         }
 
         let count_filtered = state.nodes_view.len().to_string();
@@ -366,7 +368,7 @@ impl<'a> Screen for Nodes<'a> {
 
         let filter_block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(&palette))
             .padding(Padding::symmetric(1, 0))
             .add_modifier(if is_popup_visible {
                 Modifier::DIM
@@ -381,7 +383,7 @@ impl<'a> Screen for Nodes<'a> {
 
         let count_block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(&palette))
             .padding(Padding::symmetric(1, 0))
             .add_modifier(if is_popup_visible {
                 Modifier::DIM
@@ -402,7 +404,7 @@ impl<'a> Screen for Nodes<'a> {
 
         let sort_block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().magenta())
+            .border_style(Style::new().accent(&palette))
             .padding(Padding::symmetric(1, 0))
             .add_modifier(if is_popup_visible {
                 Modifier::DIM
@@ -413,22 +415,22 @@ impl<'a> Screen for Nodes<'a> {
         let sort_block_area = sort_block.inner(filter_sort_area);
         sort_block.render(filter_sort_area, frame.buffer_mut());
 
-        Line::from(Span::from(state.nodes_sort_by.to_string()).magenta())
+        Line::from(Span::from(state.nodes_sort_by.to_string()).accent(&palette))
             .centered()
             .render(sort_block_area, frame.buffer_mut());
 
         // filter help popup
         if self.is_filter_help_visible {
-            self.render_filter_help(list_area, frame.buffer_mut());
+            self.render_filter_help(list_area, frame.buffer_mut(), &palette);
         }
 
         // emoji selector
         if self.is_emoji_selector_visible {
             let popup_area = list_area.centered(Constraint::Length(40), Constraint::Length(14));
 
-            Clear.render(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut());
+            clear_area(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut(), &palette);
 
-            EmojiSelectorWidget::new().render(popup_area, frame.buffer_mut(), &mut self.emoji_selector_state);
+            EmojiSelectorWidget::new().render(popup_area, frame.buffer_mut(), &mut self.emoji_selector_state, &palette);
         }
     }
 }
@@ -447,11 +449,11 @@ impl NodeListItem<'_> {
     }
 }
 
-impl Widget for NodeListItem<'_> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for NodeListItem<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         match self {
-            Self::Full(widget) => widget.render(area, buf),
-            Self::Compact(widget) => widget.render(area, buf),
+            Self::Full(widget) => widget.render(area, buf, palette),
+            Self::Compact(widget) => widget.render(area, buf, palette),
         }
     }
 }

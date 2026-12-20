@@ -1,3 +1,4 @@
+use nameof::name_of;
 use tracing_unwrap::OptionExt;
 
 use crate::{service::FORMS, ui::prelude::*};
@@ -34,6 +35,7 @@ impl<'a> Settings<'a> {
         original_data: &FormData,
         area: Rect,
         buf: &mut Buffer,
+        palette: &Palette,
     ) {
         self.form_list_state.fix_selection(items.len());
 
@@ -42,8 +44,11 @@ impl<'a> Settings<'a> {
             .selected
             .and_then(|index| items[index].description)
             .map(|desc| {
-                Paragraph::new(vec![Line::from("DESCRIPTION").magenta(), Line::from(desc).dark_gray()])
-                    .wrap(Wrap { trim: false })
+                Paragraph::new(vec![
+                    Line::from("DESCRIPTION").accent(palette),
+                    Line::from(desc).muted(palette),
+                ])
+                .wrap(Wrap { trim: false })
             });
 
         let v = Layout::vertical(
@@ -68,8 +73,8 @@ impl<'a> Settings<'a> {
         ])
         .split(v[0]);
 
-        Span::from("FIELD").magenta().render(v0_h[0], buf);
-        Span::from("VALUE").magenta().render(v0_h[2], buf);
+        Span::from("FIELD").accent(palette).render(v0_h[0], buf);
+        Span::from("VALUE").accent(palette).render(v0_h[2], buf);
 
         let list_builder = ListBuilder::new(|context| {
             let form_item = items[context.index];
@@ -97,12 +102,12 @@ impl<'a> Settings<'a> {
                 is_changed,
             };
 
-            (item, 1)
+            (Themed::new(item, palette), 1)
         });
 
         let list = ListView::new(list_builder, items.len())
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar());
+            .scrollbar(default_scrollbar(palette));
 
         list.render(v[1], buf, &mut self.form_list_state);
 
@@ -281,9 +286,13 @@ impl<'a> Screen for Settings<'a> {
 
         // dropdown popup
         if let Some(popup_dropdown_state) = self.popup_dropdown_state.as_mut()
-            && let Some(value) = popup_dropdown_state.get_value()
+            && let Some(value) = popup_dropdown_state.get_value().cloned()
         {
             let form_item = self.active_form_item.expect("should be Some");
+            let is_theme = matches!(
+                form_item.key,
+                FormItemKey::Simple(k) if k == name_of!(theme in AppUiConfig)
+            );
 
             match event {
                 Event::Key(KeyEvent {
@@ -293,8 +302,6 @@ impl<'a> Screen for Settings<'a> {
                     ..
                 }) if modifiers.is_empty() => match code {
                     KeyCode::Enter => {
-                        let value = value.clone();
-
                         self.active_form_item = None;
                         self.popup_dropdown_state = None;
 
@@ -304,14 +311,26 @@ impl<'a> Screen for Settings<'a> {
                         self.active_form_item = None;
                         self.popup_dropdown_state = None;
 
-                        return UiAction::Consumed;
+                        return if is_theme {
+                            UiAction::SettingsPreviewTheme(None)
+                        } else {
+                            UiAction::Consumed
+                        };
                     }
                     _ => {}
                 },
                 _ => {}
             }
 
-            popup_dropdown_state.handle_event(event.clone());
+            let moved = popup_dropdown_state.handle_event(event.clone());
+
+            if moved
+                && is_theme
+                && let Some(FormValue::String(value)) = popup_dropdown_state.get_value()
+                && let Ok(theme) = value.parse::<Theme>()
+            {
+                return UiAction::SettingsPreviewTheme(Some(theme));
+            }
 
             return UiAction::Consumed;
         }
@@ -487,6 +506,7 @@ impl<'a> Screen for Settings<'a> {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
         let h = Layout::horizontal([Constraint::Ratio(2, 6), Constraint::Ratio(4, 6)]).split(area);
 
         self.settings_list_state.fix_selection(state.settings_menu.len());
@@ -494,12 +514,12 @@ impl<'a> Screen for Settings<'a> {
         // Menu
         let menu_block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .padding(Padding::symmetric(1, 0))
-            .fg(if state.settings_form_state == SettingsFormState::Inactive {
-                Color::Yellow
-            } else {
-                Color::DarkGray
-            });
+            .padding(Padding::symmetric(1, 0));
+        let menu_block = if state.settings_form_state == SettingsFormState::Inactive {
+            menu_block.border_focused(&palette)
+        } else {
+            menu_block.border(&palette)
+        };
 
         let menu_block_area = menu_block.inner(h[0]);
 
@@ -519,12 +539,12 @@ impl<'a> Screen for Settings<'a> {
                 },
             };
 
-            (item, 1)
+            (Themed::new(item, &palette), 1)
         });
 
         let menu = ListView::new(menu_list_builder, state.settings_menu.len())
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar())
+            .scrollbar(default_scrollbar(&palette))
             .add_modifier(if state.settings_form_state != SettingsFormState::Inactive {
                 Modifier::DIM
             } else {
@@ -536,60 +556,73 @@ impl<'a> Screen for Settings<'a> {
         // Form
         let form_block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(
-                Style::new().fg(if state.settings_form_state == SettingsFormState::Inactive {
-                    Color::DarkGray
-                } else {
-                    Color::Yellow
-                }),
-            )
+            .border_style(if state.settings_form_state == SettingsFormState::Inactive {
+                Style::new().border(&palette)
+            } else {
+                Style::new().border_focused(&palette)
+            })
             .padding(Padding::symmetric(1, 0));
 
         let form_block_area = form_block.inner(h[1]);
 
         match &state.settings_form_state {
             SettingsFormState::Inactive => {
-                PlaceholderWidget::dark_gray("choose the setting").render(form_block_area, frame.buffer_mut());
+                PlaceholderWidget::dark_gray("choose the setting").render(
+                    form_block_area,
+                    frame.buffer_mut(),
+                    &palette,
+                );
             }
             SettingsFormState::Loading { .. } => {
-                PlaceholderWidget::dark_gray("loading...").render(form_block_area, frame.buffer_mut());
+                PlaceholderWidget::dark_gray("loading...").render(form_block_area, frame.buffer_mut(), &palette);
             }
             SettingsFormState::LoadingFailed { error, .. } => {
                 PlaceholderWidget::new(
                     Paragraph::new(vec![
-                        Line::from(format!(" {} ", error)).white().on_red(),
+                        Line::from(format!(" {} ", error)).error_badge(&palette),
                         Line::from(""),
-                        Line::from("Try to (re)connect to the device").dark_gray(),
+                        Line::from("Try to (re)connect to the device").muted(&palette),
                     ])
                     .centered()
                     .wrap(Wrap { trim: false }),
                 )
-                .render(form_block_area, frame.buffer_mut());
+                .render(form_block_area, frame.buffer_mut(), &palette);
             }
             SettingsFormState::Loaded { form_items, .. } => {
                 let data = state.settings_form_data.as_ref().expect("should be Some");
                 let original_data = state.settings_form_original_data.as_ref().expect("should be Some");
 
-                self.render_form(form_items, data, original_data, form_block_area, frame.buffer_mut());
+                self.render_form(
+                    form_items,
+                    data,
+                    original_data,
+                    form_block_area,
+                    frame.buffer_mut(),
+                    &palette,
+                );
 
                 // active input popup
                 if let Some(state) = self.popup_input_state.as_mut() {
-                    PopupInputWidget::new(40).render(form_block_area, frame.buffer_mut(), state);
+                    PopupInputWidget::new(40).render(form_block_area, frame.buffer_mut(), state, &palette);
                 }
 
                 // active dropdown popup
                 if let Some(state) = self.popup_dropdown_state.as_mut() {
-                    PopupDropdownWidget::new(40).render(form_block_area, frame.buffer_mut(), state);
+                    PopupDropdownWidget::new(40).render(form_block_area, frame.buffer_mut(), state, &palette);
                 }
 
                 // active bitmask dropdown popup
                 if let Some(state) = self.popup_dropdown_bitmask_state.as_mut() {
-                    PopupDropdownBitmaskWidget::new(40).render(form_block_area, frame.buffer_mut(), state);
+                    PopupDropdownBitmaskWidget::new(40).render(form_block_area, frame.buffer_mut(), state, &palette);
                 }
 
                 // action confirm popup
                 if self.popup_action_confirm.is_some() {
-                    PopupConfirmWidget::yes_no("Are you sure?", 28).render(form_block_area, frame.buffer_mut());
+                    PopupConfirmWidget::new("Are you sure?", "yes", "no", 28, Style::new().warning(&palette)).render(
+                        form_block_area,
+                        frame.buffer_mut(),
+                        &palette,
+                    );
                 }
 
                 // confirm popup
@@ -599,13 +632,13 @@ impl<'a> Screen for Settings<'a> {
                         "reset",
                         "cancel",
                         36,
-                        Color::Yellow,
+                        Style::new().warning(&palette),
                     )
-                    .render(form_block_area, frame.buffer_mut());
+                    .render(form_block_area, frame.buffer_mut(), &palette);
                 }
             }
             SettingsFormState::Saving { .. } => {
-                PlaceholderWidget::yellow("saving...").render(form_block_area, frame.buffer_mut());
+                PlaceholderWidget::yellow("saving...").render(form_block_area, frame.buffer_mut(), &palette);
             }
         }
 
@@ -625,11 +658,8 @@ struct SettingsItemWidget<'a> {
     is_implemented: bool,
 }
 
-impl<'a> Widget for SettingsItemWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for SettingsItemWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let block = Block::new().padding(Padding::right(2));
         let block_area = block.inner(area);
 
@@ -637,7 +667,7 @@ impl<'a> Widget for SettingsItemWidget<'a> {
 
         match self.settings_item {
             SettingsItem::Group { title } => {
-                Line::from(Span::from(*title).magenta().add_modifier(if self.is_selected {
+                Line::from(Span::from(*title).accent(palette).add_modifier(if self.is_selected {
                     Modifier::REVERSED
                 } else {
                     Modifier::empty()
@@ -645,7 +675,7 @@ impl<'a> Widget for SettingsItemWidget<'a> {
                 .render(block_area, buf);
             }
             SettingsItem::Form { title, .. } => {
-                Line::from(vec![
+                let line = Line::from(vec![
                     if self.is_selected && !self.is_highlighted {
                         Span::from("█ ")
                     } else {
@@ -656,9 +686,14 @@ impl<'a> Widget for SettingsItemWidget<'a> {
                     } else {
                         Modifier::empty()
                     }),
-                ])
-                .fg(if self.is_selected { Color::Yellow } else { Color::Reset })
-                .add_modifier(if self.is_highlighted {
+                ]);
+                let line = if self.is_selected {
+                    line.border_focused(palette)
+                } else {
+                    line.foreground(palette)
+                };
+
+                line.add_modifier(if self.is_highlighted {
                     Modifier::REVERSED
                 } else {
                     Modifier::empty()
@@ -676,11 +711,8 @@ struct FormItemWidget<'a> {
     is_changed: bool,
 }
 
-impl<'a> Widget for FormItemWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for FormItemWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let h = Layout::horizontal([
             Constraint::Fill(1),
             Constraint::Length(1),
@@ -690,16 +722,18 @@ impl<'a> Widget for FormItemWidget<'a> {
         .split(area);
 
         // title
-        Line::from(
-            Span::from(self.form_item.title)
-                .add_modifier(if self.is_selected {
-                    Modifier::UNDERLINED | Modifier::BOLD
-                } else {
-                    Modifier::empty()
-                })
-                .fg(if self.is_changed { Color::Cyan } else { Color::Reset }),
-        )
-        .render(h[0], buf);
+        let title_span = Span::from(self.form_item.title).add_modifier(if self.is_selected {
+            Modifier::UNDERLINED | Modifier::BOLD
+        } else {
+            Modifier::empty()
+        });
+        let title_span = if self.is_changed {
+            title_span.changed(palette)
+        } else {
+            title_span.foreground(palette)
+        };
+
+        Line::from(title_span).render(h[0], buf);
 
         // value
         let line = match self.form_item.kind {
@@ -716,10 +750,10 @@ impl<'a> Widget for FormItemWidget<'a> {
                 Line::from(
                     Span::from(if !is_empty { formatted } else { "(empty)".to_owned() }).patch_style(
                         match (self.is_selected, self.is_changed) {
-                            (true, true) => Style::new().white().on_cyan(),
-                            (true, false) => Style::new().black().on_yellow(),
-                            (false, true) => Style::new().cyan(),
-                            _ if is_empty => Style::new().dark_gray(),
+                            (true, true) => Style::new().selection_changed(palette),
+                            (true, false) => Style::new().selection(palette),
+                            (false, true) => Style::new().changed(palette),
+                            _ if is_empty => Style::new().muted(palette),
                             _ => Style::new(),
                         },
                     ),
@@ -736,10 +770,10 @@ impl<'a> Widget for FormItemWidget<'a> {
                         "(empty)".to_owned()
                     })
                     .patch_style(match (self.is_selected, self.is_changed) {
-                        (true, true) => Style::new().white().on_cyan(),
-                        (true, false) => Style::new().black().on_yellow(),
-                        (false, true) => Style::new().cyan(),
-                        _ if is_empty => Style::new().dark_gray(),
+                        (true, true) => Style::new().selection_changed(palette),
+                        (true, false) => Style::new().selection(palette),
+                        (false, true) => Style::new().changed(palette),
+                        _ if is_empty => Style::new().muted(palette),
                         _ => Style::new(),
                     }),
                 )
@@ -749,9 +783,9 @@ impl<'a> Widget for FormItemWidget<'a> {
 
                 Line::from(
                     Span::from(formatted).patch_style(match (self.is_selected, self.is_changed) {
-                        (true, true) => Style::new().white().on_cyan(),
-                        (true, false) => Style::new().black().on_yellow(),
-                        (false, true) => Style::new().cyan(),
+                        (true, true) => Style::new().selection_changed(palette),
+                        (true, false) => Style::new().selection(palette),
+                        (false, true) => Style::new().changed(palette),
                         _ => Style::new(),
                     }),
                 )
@@ -767,9 +801,9 @@ impl<'a> Widget for FormItemWidget<'a> {
                 Line::from(
                     Span::from(if value { "[■]".to_owned() } else { "[_]".to_owned() }).patch_style(
                         match (self.is_selected, self.is_changed) {
-                            (true, true) => Style::new().white().on_cyan(),
-                            (true, false) => Style::new().black().on_yellow(),
-                            (false, true) => Style::new().cyan(),
+                            (true, true) => Style::new().selection_changed(palette),
+                            (true, false) => Style::new().selection(palette),
+                            (false, true) => Style::new().changed(palette),
                             _ => Style::new(),
                         },
                     ),
@@ -778,16 +812,20 @@ impl<'a> Widget for FormItemWidget<'a> {
             FormItemKind::Button(_) => {
                 let formatted = self.form_item.format(&self.value);
 
-                Line::from(Span::from(formatted).blue().add_modifier(if self.is_selected {
-                    Modifier::REVERSED
-                } else {
-                    Modifier::empty()
-                }))
+                Line::from(
+                    Span::from(formatted)
+                        .primary(palette)
+                        .add_modifier(if self.is_selected {
+                            Modifier::REVERSED
+                        } else {
+                            Modifier::empty()
+                        }),
+                )
             }
             FormItemKind::Action(_) | FormItemKind::ActionWithConfirmation(_) => {
                 let formatted = self.form_item.format(&self.value);
 
-                Line::from(Span::from(formatted).magenta().add_modifier(if self.is_selected {
+                Line::from(Span::from(formatted).accent(palette).add_modifier(if self.is_selected {
                     Modifier::REVERSED
                 } else {
                     Modifier::empty()

@@ -351,6 +351,7 @@ impl<'a> Screen for Messenger<'a> {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
         let chat_compact_mode = state.app_ui_config.chat_compact_mode;
         let active_chat = state.active_chat.as_ref().expect_or_log("channel should be selected");
         let chat_state = state.chats.get(active_chat).expect_or_log("chat state should exists");
@@ -418,16 +419,16 @@ impl<'a> Screen for Messenger<'a> {
                     ))
                 };
 
-                let height = item.height(area.width);
+                let height = item.height(area.width, &palette);
 
-                (item, height)
+                (Themed::new(item, &palette), height)
             });
 
             let list = ListView::new(list_builder, chat_state.ids.len())
                 .gap_size(if chat_compact_mode { 0 } else { 1 })
                 .infinite_scrolling(false)
                 .scroll_direction(ScrollDirection::Backward)
-                .scrollbar(default_scrollbar())
+                .scrollbar(default_scrollbar(&palette))
                 .add_modifier(if is_any_popup_visible {
                     Modifier::DIM
                 } else {
@@ -436,14 +437,14 @@ impl<'a> Screen for Messenger<'a> {
 
             list.render(v[0], frame.buffer_mut(), list_state);
         } else {
-            PlaceholderWidget::dark_gray("no messages").render(v[0], frame.buffer_mut());
+            PlaceholderWidget::dark_gray("no messages").render(v[0], frame.buffer_mut(), &palette);
         }
 
         // input
         let input_block = Block::bordered()
             .padding(Padding::symmetric(1, 0))
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(&palette))
             .add_modifier(if is_any_popup_visible {
                 Modifier::DIM
             } else {
@@ -453,23 +454,23 @@ impl<'a> Screen for Messenger<'a> {
         let input_block_area = input_block.inner(v[1]);
 
         let channel_name_spans = match (active_chat, replying_to) {
-            (Chat::Channel(_), None) => chat_to_spans(active_chat, state)
+            (Chat::Channel(_), None) => chat_to_spans(active_chat, state, &palette)
                 .iter()
-                .chain(iter::once(&Span::from(" ←").dark_gray()))
+                .chain(iter::once(&Span::from(" ←").muted(&palette)))
                 .cloned()
                 .collect(),
             (Chat::Direct(node_key), None) => {
                 let node = state.nodes.get(node_key).unwrap_or(&UNKNOWN_NODE);
 
                 vec![
-                    short_name_to_span(node, state.is_my_node(node.key)),
-                    Span::from(" ←").dark_gray(),
+                    short_name_to_span(node, state.is_my_node(node.key), &palette),
+                    Span::from(" ←").muted(&palette),
                 ]
             }
             (_, Some((node, _))) => vec![
-                Span::from("reply to ").cyan(),
-                short_name_to_span(node, state.is_my_node(node.key)),
-                Span::from(" ←").dark_gray(),
+                Span::from("reply to ").info(&palette),
+                short_name_to_span(node, state.is_my_node(node.key), &palette),
+                Span::from(" ←").muted(&palette),
             ],
         };
 
@@ -489,17 +490,16 @@ impl<'a> Screen for Messenger<'a> {
 
         let input_value_len = input_widget.trimmed_len();
 
-        Line::from(
-            Span::from(format!("{}/{}", input_value_len, INPUT_VALUE_MAX_LENGTH)).style(Style::new().fg(
-                if input_value_len > INPUT_VALUE_MAX_LENGTH {
-                    Color::Red
-                } else {
-                    Color::DarkGray
-                },
-            )),
-        )
-        .right_aligned()
-        .render(input_block_area_h[3], frame.buffer_mut());
+        let input_value_span = Span::from(format!("{}/{}", input_value_len, INPUT_VALUE_MAX_LENGTH));
+        let input_value_span = if input_value_len > INPUT_VALUE_MAX_LENGTH {
+            input_value_span.error(&palette)
+        } else {
+            input_value_span.muted(&palette)
+        };
+
+        Line::from(input_value_span)
+            .right_aligned()
+            .render(input_block_area_h[3], frame.buffer_mut());
 
         // unread indicator
         let unread_messages_count = state.unread_messages_count_by_chat(*active_chat);
@@ -514,29 +514,30 @@ impl<'a> Screen for Messenger<'a> {
                 unread_widget.height(),
             );
 
-            Clear.render(unread_popup_area, frame.buffer_mut());
-            unread_widget.render(unread_popup_area, frame.buffer_mut());
+            clear_area(unread_popup_area, frame.buffer_mut(), &palette);
+            unread_widget.render(unread_popup_area, frame.buffer_mut(), &palette);
         }
 
         // emoji selector
         if self.is_emoji_selector_visible {
             let popup_area = v[0].centered(Constraint::Length(40), Constraint::Length(14));
 
-            Clear.render(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut());
+            clear_area(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut(), &palette);
 
-            EmojiSelectorWidget::new().render(popup_area, frame.buffer_mut(), &mut self.emoji_selector_state);
+            EmojiSelectorWidget::new().render(popup_area, frame.buffer_mut(), &mut self.emoji_selector_state, &palette);
         }
 
         // message info
         if let Some(message_id) = self.message_info {
             let popup_area = area.centered(Constraint::Max(80), Constraint::Max(21));
 
-            Clear.render(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut());
+            clear_area(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut(), &palette);
 
             MessageInfoWidget::new(MessageInfoWidgetData::new(message_id, state)).render(
                 popup_area,
                 frame.buffer_mut(),
                 &mut self.message_info_state,
+                &palette,
             );
         }
     }
@@ -548,19 +549,19 @@ enum MessageItem<'a> {
 }
 
 impl MessageItem<'_> {
-    fn height(&self, width: u16) -> u16 {
+    fn height(&self, width: u16, palette: &Palette) -> u16 {
         match self {
-            Self::Full(widget) => widget.height(width).0,
-            Self::Compact(widget) => widget.height(width),
+            Self::Full(widget) => widget.height(width, palette).0,
+            Self::Compact(widget) => widget.height(width, palette),
         }
     }
 }
 
-impl Widget for MessageItem<'_> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for MessageItem<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         match self {
-            Self::Full(widget) => widget.render(area, buf),
-            Self::Compact(widget) => widget.render(area, buf),
+            Self::Full(widget) => widget.render(area, buf, palette),
+            Self::Compact(widget) => widget.render(area, buf, palette),
         }
     }
 }

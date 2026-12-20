@@ -174,6 +174,9 @@ impl SettingsService {
                         value,
                     });
                 }
+                UiAction::SettingsPreviewTheme(theme) => {
+                    let _ = self.state_action_tx.send(StateAction::ThemePreviewSet(theme));
+                }
                 _ => {}
             },
             Err(broadcast::error::RecvError::Lagged(n)) => {

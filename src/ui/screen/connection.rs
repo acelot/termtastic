@@ -25,24 +25,24 @@ impl<'a> Connection<'a> {
         }
     }
 
-    fn render_discovery_popup(&mut self, area: Rect, buf: &mut Buffer, state: &State) {
+    fn render_discovery_popup(&mut self, area: Rect, buf: &mut Buffer, state: &State, palette: &Palette) {
         let block = Block::bordered()
             .border_type(BorderType::Thick)
             .padding(Padding::new(1, 1, 1, 0))
             .title(Line::from(vec![
                 Span::from(" device discovery "),
-                Span::from("(").dark_gray(),
+                Span::from("(").muted(palette),
                 match state.device_discovering_state {
                     DeviceDiscoveringState::NotStarted => Span::from("not started"),
-                    DeviceDiscoveringState::Scanning => Span::from("scanning...").yellow(),
-                    DeviceDiscoveringState::Finished => Span::from("finished").green(),
+                    DeviceDiscoveringState::Scanning => Span::from("scanning...").warning(palette),
+                    DeviceDiscoveringState::Finished => Span::from("finished").success(palette),
                 },
-                Span::from(") ").dark_gray(),
+                Span::from(") ").muted(palette),
             ]));
 
         let block_area = block.inner(area);
 
-        Clear.render(area.outer(Margin::new(1, 0)), buf);
+        clear_area(area.outer(Margin::new(1, 0)), buf, palette);
         block.render(area, buf);
 
         self.discovery_list_state.fix_selection(state.devices_discovered.len());
@@ -53,12 +53,12 @@ impl<'a> Connection<'a> {
 
                 let item = DeviceWidget::new(device, context.is_selected, false);
 
-                (item, 1)
+                (Themed::new(item, palette), 1)
             });
 
             let list = ListView::new(list_builder, state.devices_discovered.len())
                 .infinite_scrolling(false)
-                .scrollbar(default_scrollbar());
+                .scrollbar(default_scrollbar(palette));
 
             list.render(block_area, buf, &mut self.discovery_list_state);
         } else {
@@ -67,7 +67,7 @@ impl<'a> Connection<'a> {
                 DeviceDiscoveringState::Scanning => PlaceholderWidget::yellow("scanning..."),
                 DeviceDiscoveringState::Finished => PlaceholderWidget::dark_gray("devices not found"),
             }
-            .render(block_area, buf);
+            .render(block_area, buf, palette);
         }
     }
 }
@@ -340,6 +340,7 @@ impl<'a> Screen for Connection<'a> {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
         self.list_state.fix_selection(state.devices.len());
 
         if let Some(active) = &state.active_device {
@@ -352,12 +353,12 @@ impl<'a> Screen for Connection<'a> {
 
                 let item = DeviceWidget::new(device, context.is_selected, false);
 
-                (item, 1)
+                (Themed::new(item, &palette), 1)
             });
 
             let list = ListView::new(list_builder, state.devices.len())
                 .infinite_scrolling(false)
-                .scrollbar(default_scrollbar())
+                .scrollbar(default_scrollbar(&palette))
                 .add_modifier(if state.active_device.is_some() {
                     Modifier::DIM
                 } else {
@@ -366,7 +367,7 @@ impl<'a> Screen for Connection<'a> {
 
             list.render(area, frame.buffer_mut(), &mut self.list_state);
         } else {
-            PlaceholderWidget::dark_gray("no devices").render(area, frame.buffer_mut());
+            PlaceholderWidget::dark_gray("no devices").render(area, frame.buffer_mut(), &palette);
         }
 
         if self.is_discovery_popup_visible {
@@ -374,11 +375,12 @@ impl<'a> Screen for Connection<'a> {
                 area.centered(Constraint::Length(44), Constraint::Length(12)),
                 frame.buffer_mut(),
                 state,
+                &palette,
             );
         }
 
         if self.is_tcp_form_visible || self.renaming_device.is_some() {
-            PopupInputWidget::new(36).render(area, frame.buffer_mut(), &mut self.popup_input_state);
+            PopupInputWidget::new(36).render(area, frame.buffer_mut(), &mut self.popup_input_state, &palette);
         }
 
         if self.removing_device.is_some() {
@@ -387,9 +389,9 @@ impl<'a> Screen for Connection<'a> {
                 "confirm",
                 "cancel",
                 40,
-                Color::Red,
+                Style::new().error(&palette),
             )
-            .render(area, frame.buffer_mut());
+            .render(area, frame.buffer_mut(), &palette);
         }
 
         if let Some(active_device) = &state.active_device {
@@ -407,23 +409,23 @@ impl<'a> Screen for Connection<'a> {
 
             let popup_block_area = popup_block.inner(popup_area);
 
-            frame.render_widget(Clear, popup_area);
+            clear_area(popup_area, frame.buffer_mut(), &palette);
             frame.render_widget(popup_block, popup_area);
 
             let conn_info: Vec<Line> = match &state.connection_state {
                 ConnectionState::NotConnected => {
-                    vec![Line::from(Span::from("not connected").dark_gray())]
+                    vec![Line::from(Span::from("not connected").muted(&palette))]
                 }
                 ConnectionState::ProblemDetected { error, .. } => vec![
-                    Line::from(Span::from(" connection problem ").white().on_red()),
+                    Line::from(Span::from(" connection problem ").error_badge(&palette)),
                     Line::from(""),
-                    Line::from(Span::from(error).dark_gray()),
+                    Line::from(Span::from(error).muted(&palette)),
                 ],
                 ConnectionState::Connecting => {
-                    vec![Line::from(Span::from("connecting...").yellow())]
+                    vec![Line::from(Span::from("connecting...").warning(&palette))]
                 }
                 ConnectionState::LoadingDbData => {
-                    vec![Line::from(Span::from("loading data from DB...").yellow())]
+                    vec![Line::from(Span::from("loading data from DB...").warning(&palette))]
                 }
                 ConnectionState::LoadingNodeConfig => {
                     vec![Line::from(
@@ -431,11 +433,11 @@ impl<'a> Screen for Connection<'a> {
                             "loading nodes {}/{}...",
                             state.nodes_loader_current, state.nodes_loader_total
                         ))
-                        .yellow(),
+                        .warning(&palette),
                     )]
                 }
                 ConnectionState::Connected => vec![
-                    Some(Line::from(Span::from("connected").green())),
+                    Some(Line::from(Span::from("connected").success(&palette))),
                     state.device_metadata.as_ref().map(|_| Line::from("")),
                     state.device_metadata.as_ref().map(|metadata| {
                         Line::from(vec![
@@ -445,8 +447,8 @@ impl<'a> Screen for Connection<'a> {
                                     .map(|h| h.as_str_name())
                                     .unwrap_or("UNKNOWN"),
                             )
-                            .magenta(),
-                            Span::from(format!(" [v{}]", metadata.firmware_version)).dark_gray(),
+                            .accent(&palette),
+                            Span::from(format!(" [v{}]", metadata.firmware_version)).muted(&palette),
                         ])
                     }),
                 ]
@@ -466,7 +468,7 @@ impl<'a> Screen for Connection<'a> {
 
             let device_widget = DeviceWidget::new(active_device, false, true);
 
-            device_widget.render(block_v[1], frame.buffer_mut());
+            device_widget.render(block_v[1], frame.buffer_mut(), &palette);
 
             frame.render_widget(
                 Paragraph::new(conn_info)

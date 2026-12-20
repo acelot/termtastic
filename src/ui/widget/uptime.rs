@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use ratatui::{
     prelude::*,
     widgets::{Block, BorderType, Borders, Padding},
@@ -18,15 +20,12 @@ impl UptimeWidget {
     }
 }
 
-impl Widget for UptimeWidget {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for UptimeWidget {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0))
             .title_top(" uptime ");
 
@@ -34,7 +33,7 @@ impl Widget for UptimeWidget {
         block.render(area, buf);
 
         let Some(uptime) = self.data.uptime else {
-            PlaceholderWidget::dark_gray("no data").render(block_area, buf);
+            PlaceholderWidget::dark_gray("no data").render(block_area, buf, palette);
             return;
         };
 
@@ -94,7 +93,7 @@ impl Widget for UptimeWidget {
         Line::from(
             [
                 Some(Span::from(measure)),
-                addition.map(|add| Span::from(format!(" {}", add)).dark_gray()),
+                addition.map(|add| Span::from(format!(" {}", add)).muted(palette)),
             ]
             .into_iter()
             .flatten()

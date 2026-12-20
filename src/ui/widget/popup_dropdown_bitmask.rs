@@ -1,9 +1,13 @@
+use crate::ui::helpers::clear_area;
+use crate::ui::theme::ThemedStatefulWidget;
+use crate::ui::theme::{Palette, ThemedStylize};
+
 use std::marker::PhantomData;
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind};
 use ratatui::{
     prelude::*,
-    widgets::{Block, BorderType, Clear, Padding, StatefulWidget, Widget},
+    widgets::{Block, BorderType, Padding, StatefulWidget, Widget},
 };
 use tui_widget_list::{ListBuilder, ListState, ListView};
 
@@ -83,10 +87,10 @@ impl<'a> PopupDropdownBitmaskWidget<'a> {
     }
 }
 
-impl<'a> StatefulWidget for PopupDropdownBitmaskWidget<'a> {
+impl<'a> ThemedStatefulWidget for PopupDropdownBitmaskWidget<'a> {
     type State = PopupDropdownBitmaskState<'a>;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let height = state.variants.len().min(MAX_VISIBLE_DROPDOWN_ITEMS) as u16 + 2;
         let popup_area = area.centered(Constraint::Length(self.width), Constraint::Length(height));
 
@@ -97,7 +101,7 @@ impl<'a> StatefulWidget for PopupDropdownBitmaskWidget<'a> {
 
         let popup_block_area = popup_block.inner(popup_area);
 
-        Clear.render(popup_area.outer(Margin::new(1, 0)), buf);
+        clear_area(popup_area.outer(Margin::new(1, 0)), buf, palette);
         popup_block.render(popup_area, buf);
 
         state.list_state.fix_selection(state.variants.len());
@@ -112,7 +116,7 @@ impl<'a> StatefulWidget for PopupDropdownBitmaskWidget<'a> {
                 Span::from(&variant.title),
             ])
             .patch_style(if context.is_selected {
-                Style::new().black().on_yellow()
+                Style::new().selection(palette)
             } else {
                 Style::new()
             });
@@ -122,7 +126,7 @@ impl<'a> StatefulWidget for PopupDropdownBitmaskWidget<'a> {
 
         let list = ListView::new(list_builder, state.variants.len())
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar());
+            .scrollbar(default_scrollbar(palette));
 
         list.render(popup_block_area, buf, &mut state.list_state);
     }

@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use itertools::Itertools;
 use ratatui::{
     layout::*,
@@ -22,24 +24,19 @@ const MESSAGE_MAX_HEIGHT: u16 = 6;
 
 pub struct MessageWidget<'a> {
     data: MessageWidgetData<'a>,
-    message_paragraph: Paragraph<'a>,
     reactions_line: Line<'a>,
 }
 
 impl<'a> MessageWidget<'a> {
     pub fn new(data: MessageWidgetData<'a>) -> Self {
-        let message_paragraph = get_text_paragraph(data.message, data.replying_message);
         let reactions_line = reactions_to_line(&data.reactions);
 
-        Self {
-            data,
-            message_paragraph,
-            reactions_line,
-        }
+        Self { data, reactions_line }
     }
 
-    pub fn height(&self, width: u16) -> (u16, bool) {
-        let text_height = self.message_paragraph.line_count(
+    pub fn height(&self, width: u16, palette: &Palette) -> (u16, bool) {
+        let message_paragraph = get_text_paragraph(self.data.message, self.data.replying_message, palette);
+        let text_height = message_paragraph.line_count(
             width
                 .saturating_sub(self.reactions_line.width().min(REACTIONS_LINE_MAX_WIDTH) as u16)
                 .saturating_sub(4),
@@ -55,12 +52,10 @@ impl<'a> MessageWidget<'a> {
     }
 }
 
-impl<'a> Widget for MessageWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
-        let (height, is_overheight) = self.height(area.width);
+impl<'a> ThemedWidget for MessageWidget<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
+        let (height, is_overheight) = self.height(area.width, palette);
+        let message_paragraph = get_text_paragraph(self.data.message, self.data.replying_message, palette);
 
         let area = Rect {
             x: area.x,
@@ -76,13 +71,13 @@ impl<'a> Widget for MessageWidget<'a> {
             } else {
                 symbols::border::PLAIN
             })
-            .border_style(Style::new().fg(if self.data.is_highlighted {
-                Color::Cyan
+            .border_style(if self.data.is_highlighted {
+                Style::new().info(palette)
             } else if self.data.is_selected {
-                Color::Yellow
+                Style::new().border_focused(palette)
             } else {
-                Color::DarkGray
-            }))
+                Style::new().border(palette)
+            })
             .padding(Padding::symmetric(1, 0));
 
         let block_area = block.inner(area);
@@ -119,15 +114,15 @@ impl<'a> Widget for MessageWidget<'a> {
         // first line
         if let Some(rep_node) = self.data.replying_node {
             Line::from(vec![
-                short_name_to_span(self.data.node, self.data.is_my_node),
-                " → ".to_span().dark_gray(),
-                short_name_to_span(rep_node, self.data.is_my_node).on_magenta(),
+                short_name_to_span(self.data.node, self.data.is_my_node, palette),
+                " → ".to_span().muted(palette),
+                short_name_to_span(rep_node, self.data.is_my_node, palette).badge_accent(palette),
             ])
             .render(v0_h[0], buf);
         } else {
             Line::from(
                 [
-                    short_name_to_span(self.data.node, self.data.is_my_node),
+                    short_name_to_span(self.data.node, self.data.is_my_node, palette),
                     " ".to_span(),
                     self.data.node.long_name().to_span().bold(),
                 ]
@@ -139,33 +134,39 @@ impl<'a> Widget for MessageWidget<'a> {
         }
 
         if !self.data.is_my_node {
-            Line::from(hops_to_spans(self.data.message, false)).render(v0_h[2], buf);
+            Line::from(hops_to_spans(self.data.message, false, palette)).render(v0_h[2], buf);
         } else {
-            delivery_state_to_span(self.data.message.delivery_state.as_ref()).render(v0_h[2], buf);
+            delivery_state_to_span(self.data.message.delivery_state.as_ref(), palette).render(v0_h[2], buf);
         }
 
-        Line::from(Span::from(humanize_datetime(to_local(self.data.message.datetime))).dark_gray())
+        Line::from(Span::from(humanize_datetime(to_local(self.data.message.datetime))).muted(palette))
             .right_aligned()
             .render(v0_h[4], buf);
 
         // second line
-        self.message_paragraph.render(v1_h[0], buf);
+        message_paragraph.render(v1_h[0], buf);
         self.reactions_line.render(v1_h[2], buf);
 
         // thirs line
         if is_overheight {
             Line::from(
                 [
-                    Some(Span::from("(trimmed)").red().add_modifier(if self.data.is_selected {
-                        Modifier::empty()
-                    } else {
-                        Modifier::DIM
-                    })),
-                    self.data.is_selected.then_some(Span::from(" press ").dark_gray().dim()),
+                    Some(
+                        Span::from("(trimmed)")
+                            .error(palette)
+                            .add_modifier(if self.data.is_selected {
+                                Modifier::empty()
+                            } else {
+                                Modifier::DIM
+                            }),
+                    ),
+                    self.data
+                        .is_selected
+                        .then_some(Span::from(" press ").muted(palette).dim()),
                     self.data.is_selected.then_some(Span::from("<enter>").dim()),
                     self.data
                         .is_selected
-                        .then_some(Span::from(" to expand").dark_gray().dim()),
+                        .then_some(Span::from(" to expand").muted(palette).dim()),
                 ]
                 .into_iter()
                 .flatten()
@@ -237,11 +238,15 @@ impl<'a> MessageWidgetData<'a> {
     }
 }
 
-fn get_text_paragraph<'a>(message: &'a Message, replied_message: Option<&'a Message>) -> Paragraph<'a> {
+fn get_text_paragraph<'a>(
+    message: &'a Message,
+    replied_message: Option<&'a Message>,
+    palette: &Palette,
+) -> Paragraph<'a> {
     let reply_line = replied_message
-        .map(|msg| Line::from(vec!["“".to_span(), Span::from(msg.text_oneline()), "”".to_span()]).magenta());
+        .map(|msg| Line::from(vec!["“".to_span(), Span::from(msg.text_oneline()), "”".to_span()]).accent(palette));
 
-    let text_lines = message.text.strip_images().to_hyperlinked_lines();
+    let text_lines = message.text.strip_images().to_hyperlinked_lines(palette);
 
     Paragraph::new(reply_line.into_iter().chain(text_lines).collect::<Vec<Line<'_>>>()).wrap(Wrap { trim: false })
 }

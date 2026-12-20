@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use ratatui::{
     prelude::*,
     widgets::{Block, BorderType, Borders, Padding},
@@ -18,15 +20,12 @@ impl EnvironmentMetricsWidget {
     }
 }
 
-impl Widget for EnvironmentMetricsWidget {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for EnvironmentMetricsWidget {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0))
             .title_top(" environment metrics ");
 
@@ -34,7 +33,7 @@ impl Widget for EnvironmentMetricsWidget {
         block.render(area, buf);
 
         if self.data.is_empty() {
-            PlaceholderWidget::dark_gray("no data").render(block_area, buf);
+            PlaceholderWidget::dark_gray("no data").render(block_area, buf, palette);
             return;
         }
 
@@ -77,7 +76,7 @@ impl Widget for EnvironmentMetricsWidget {
         if let Some(pressure) = self.data.pressure {
             Line::from(vec![
                 Span::from(format!("{:.1}", pressure)),
-                Span::from(" hPa").dark_gray(),
+                Span::from(" hPa").muted(palette),
             ])
             .render(top_left_area, buf);
         }
@@ -85,7 +84,7 @@ impl Widget for EnvironmentMetricsWidget {
         if let Some(humidity) = self.data.humidity {
             Line::from(vec![
                 Span::from(format!("💧 {:.1}", humidity)),
-                Span::from(" %").dark_gray(),
+                Span::from(" %").muted(palette),
             ])
             .right_aligned()
             .render(top_right_area, buf);
@@ -93,27 +92,25 @@ impl Widget for EnvironmentMetricsWidget {
 
         num_widget.render(temp_area, buf);
 
-        Line::from(Span::from("°C").dark_gray()).render(bottom_left_area, buf);
+        Line::from(Span::from("°C").muted(palette)).render(bottom_left_area, buf);
 
         if let Some(iaq) = self.data.iaq {
-            Line::from(vec![
-                Span::from("🌿 "),
-                Span::from(iaq.to_string())
-                    .fg(match iaq {
-                        0..=100 => Color::Green,
-                        101..=200 => Color::Yellow,
-                        201..=250 => Color::Red,
-                        251..=350 => Color::Magenta,
-                        _ => Color::White,
-                    })
-                    .bg(match iaq {
-                        0..=350 => Color::Reset,
-                        _ => Color::Red,
-                    }),
-                Span::from(" VOC").dark_gray(),
-            ])
-            .right_aligned()
-            .render(bottom_right_area, buf);
+            let iaq_span = match iaq {
+                0..=100 => Span::from(iaq.to_string()).success(palette),
+                101..=200 => Span::from(iaq.to_string()).warning(palette),
+                201..=250 => Span::from(iaq.to_string()).error(palette),
+                251..=350 => Span::from(iaq.to_string()).accent(palette),
+                _ => Span::from(iaq.to_string()).foreground(palette),
+            };
+            let iaq_span = if iaq <= 350 {
+                iaq_span.background(palette)
+            } else {
+                iaq_span.error_background(palette)
+            };
+
+            Line::from(vec![Span::from("🌿 "), iaq_span, Span::from(" VOC").muted(palette)])
+                .right_aligned()
+                .render(bottom_right_area, buf);
         }
     }
 }

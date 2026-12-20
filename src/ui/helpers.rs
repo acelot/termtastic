@@ -8,10 +8,10 @@ use ordermap::OrderMap;
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    style::{Color, Modifier, Style, Stylize},
+    style::{Modifier, Style, Stylize},
     symbols::scrollbar::Set as ScrollbarSet,
     text::{Line, Span},
-    widgets::{Scrollbar, ScrollbarOrientation},
+    widgets::{Clear, Scrollbar, ScrollbarOrientation, Widget},
 };
 use ratatui_textarea::TextArea;
 use regex::{Regex, RegexBuilder};
@@ -19,6 +19,7 @@ use std::ops::Add;
 use std::sync::LazyLock;
 use tui_widget_list::ListState;
 
+use crate::ui::theme::{Palette, ThemedStylize};
 use crate::{state::State, types::DeliveryState};
 use crate::{
     types::{ChannelRole, Chat, HopsSnrRssiAware, Message, Node},
@@ -42,59 +43,59 @@ pub const DEFAULT_SCROLLBAR_SET: ScrollbarSet = ScrollbarSet {
     end: "┴",
 };
 
-pub trait BatteryLevelColorExt {
-    fn battery_level_to_color(&self) -> Color;
+pub trait BatteryLevelStyleExt {
+    fn battery_level_to_style(&self, palette: &Palette) -> Style;
 }
 
-impl BatteryLevelColorExt for u32 {
-    fn battery_level_to_color(&self) -> Color {
+impl BatteryLevelStyleExt for u32 {
+    fn battery_level_to_style(&self, palette: &Palette) -> Style {
         match self {
-            ..20 => Color::Red,
-            20..50 => Color::Yellow,
-            50.. => Color::Green,
+            ..20 => Style::new().error(palette),
+            20..50 => Style::new().warning(palette),
+            50.. => Style::new().success(palette),
         }
     }
 }
 
-pub trait SnrColorExt {
-    fn snr_to_color(&self) -> Color;
+pub trait SnrStyleExt {
+    fn snr_to_style(&self, palette: &Palette) -> Style;
 }
 
-impl SnrColorExt for f32 {
-    fn snr_to_color(&self) -> Color {
+impl SnrStyleExt for f32 {
+    fn snr_to_style(&self, palette: &Palette) -> Style {
         match self {
-            ..=-10.0 => Color::Red,
-            -10.0..=-7.0 => Color::Yellow,
-            -7.0.. => Color::Green,
-            _ => Color::DarkGray,
+            ..=-10.0 => Style::new().error(palette),
+            -10.0..=-7.0 => Style::new().warning(palette),
+            -7.0.. => Style::new().success(palette),
+            _ => Style::new().muted(palette),
         }
     }
 }
 
-pub trait RssiColorExt {
-    fn rssi_to_color(&self) -> Color;
+pub trait RssiStyleExt {
+    fn rssi_to_style(&self, palette: &Palette) -> Style;
 }
 
-impl RssiColorExt for i32 {
-    fn rssi_to_color(&self) -> Color {
+impl RssiStyleExt for i32 {
+    fn rssi_to_style(&self, palette: &Palette) -> Style {
         match self {
-            ..-100 => Color::Red,
-            -100..-85 => Color::Yellow,
-            -85.. => Color::Green,
+            ..-100 => Style::new().error(palette),
+            -100..-85 => Style::new().warning(palette),
+            -85.. => Style::new().success(palette),
         }
     }
 }
 
-pub trait PskLenColorExt {
-    fn psk_len_to_color(&self) -> Color;
+pub trait PskLenStyleExt {
+    fn psk_len_to_style(&self, palette: &Palette) -> Style;
 }
 
-impl PskLenColorExt for usize {
-    fn psk_len_to_color(&self) -> Color {
+impl PskLenStyleExt for usize {
+    fn psk_len_to_style(&self, palette: &Palette) -> Style {
         match self {
-            0 => Color::Red,
-            1 => Color::Yellow,
-            _ => Color::Green,
+            0 => Style::new().error(palette),
+            1 => Style::new().warning(palette),
+            _ => Style::new().success(palette),
         }
     }
 }
@@ -148,12 +149,12 @@ impl ModemPresetExt for config::lo_ra_config::ModemPreset {
 }
 
 pub trait StringExt {
-    fn to_hyperlinked_lines(&self) -> Vec<Line<'static>>;
+    fn to_hyperlinked_lines(&self, palette: &Palette) -> Vec<Line<'static>>;
     fn strip_images(&self) -> String;
 }
 
 impl StringExt for String {
-    fn to_hyperlinked_lines(&self) -> Vec<Line<'static>> {
+    fn to_hyperlinked_lines(&self, palette: &Palette) -> Vec<Line<'static>> {
         let mut result = Vec::new();
 
         for line in self.split('\n') {
@@ -168,7 +169,7 @@ impl StringExt for String {
                     spans.push(Span::raw(line[last_end..start].to_owned()).style(Style::new()));
                 }
 
-                spans.push(Span::from(line[start..end].to_owned()).underlined().blue());
+                spans.push(Span::from(line[start..end].to_owned()).underlined().primary(palette));
                 last_end = end;
             }
 
@@ -241,7 +242,7 @@ impl TextAreaExt for TextArea<'_> {
     }
 }
 
-pub fn chat_to_spans<'a>(chat: &'a Chat, state: &'a State) -> Vec<Span<'a>> {
+pub fn chat_to_spans<'a>(chat: &'a Chat, state: &'a State, palette: &Palette) -> Vec<Span<'a>> {
     match chat {
         Chat::Channel(channel_key) => {
             let radio_preset_name = state
@@ -257,7 +258,7 @@ pub fn chat_to_spans<'a>(chat: &'a Chat, state: &'a State) -> Vec<Span<'a>> {
 
             match channel.role {
                 ChannelRole::Primary => vec![
-                    Span::from(format!("#{}", channel.key)).dark_gray(),
+                    Span::from(format!("#{}", channel.key)).muted(palette),
                     Span::from(" "),
                     Span::from(if !channel.name.is_empty() {
                         channel.name.clone()
@@ -266,24 +267,24 @@ pub fn chat_to_spans<'a>(chat: &'a Chat, state: &'a State) -> Vec<Span<'a>> {
                     } else {
                         "Primary".to_owned()
                     })
-                    .fg(channel.psk.len().psk_len_to_color()),
+                    .style(channel.psk.len().psk_len_to_style(palette)),
                 ],
                 ChannelRole::Secondary => vec![
-                    Span::from(format!("#{}", channel.key)).dark_gray(),
+                    Span::from(format!("#{}", channel.key)).muted(palette),
                     Span::from(" "),
                     Span::from(if !channel.name.is_empty() {
                         &channel.name
                     } else {
                         "Secondary"
                     })
-                    .fg(channel.psk.len().psk_len_to_color()),
+                    .style(channel.psk.len().psk_len_to_style(palette)),
                 ],
                 ChannelRole::Disabled => {
                     vec![
-                        Span::from(format!("#{}", channel.key)).dark_gray(),
+                        Span::from(format!("#{}", channel.key)).muted(palette),
                         Span::from(" "),
                         Span::from("Secondary Disabled")
-                            .dark_gray()
+                            .muted(palette)
                             .add_modifier(Modifier::CROSSED_OUT),
                     ]
                 }
@@ -295,7 +296,7 @@ pub fn chat_to_spans<'a>(chat: &'a Chat, state: &'a State) -> Vec<Span<'a>> {
             match node {
                 Some(node) => {
                     vec![
-                        short_name_to_span(node, state.is_my_node(node.key)),
+                        short_name_to_span(node, state.is_my_node(node.key), palette),
                         Span::from(" "),
                         Span::from(node.long_name()),
                     ]
@@ -308,10 +309,15 @@ pub fn chat_to_spans<'a>(chat: &'a Chat, state: &'a State) -> Vec<Span<'a>> {
     }
 }
 
-pub fn default_scrollbar() -> Scrollbar<'static> {
+pub fn clear_area(area: Rect, buf: &mut Buffer, palette: &Palette) {
+    Clear.render(area, buf);
+    buf.set_style(area, palette.base_style());
+}
+
+pub fn default_scrollbar(palette: &Palette) -> Scrollbar<'static> {
     Scrollbar::new(ScrollbarOrientation::VerticalRight)
         .symbols(DEFAULT_SCROLLBAR_SET)
-        .style(Style::new().dark_gray())
+        .style(Style::new().muted(palette))
 }
 
 pub fn pad_center(s: &str, width: usize) -> String {
@@ -372,14 +378,14 @@ pub fn humanize_datetime(datetime: Zoned) -> String {
     datetime.strftime(format).to_string()
 }
 
-pub fn humanize_time_delta<'a>(delta: SignedDuration) -> Vec<Span<'a>> {
+pub fn humanize_time_delta<'a>(delta: SignedDuration, palette: &Palette) -> Vec<Span<'a>> {
     if delta.as_secs() < 60 {
-        return vec![Span::from("now").green()];
+        return vec![Span::from("now").success(palette)];
     }
 
     if delta.as_mins() < 60 {
         return vec![
-            Span::from(format!("{}m", delta.as_mins())).yellow(),
+            Span::from(format!("{}m", delta.as_mins())).warning(palette),
             Span::from(" ago").dim(),
         ];
     }
@@ -408,7 +414,7 @@ pub fn humanize_time_delta<'a>(delta: SignedDuration) -> Vec<Span<'a>> {
                 })
                 .to_string(),
         )
-        .dark_gray(),
+        .muted(palette),
     ]
 }
 
@@ -421,68 +427,70 @@ pub fn humanize_uptime(secs: u32) -> String {
     }
 }
 
-pub fn hops_to_spans<'a>(provider: &impl HopsSnrRssiAware, my: bool) -> Vec<Span<'a>> {
+pub fn hops_to_spans<'a>(provider: &impl HopsSnrRssiAware, my: bool, palette: &Palette) -> Vec<Span<'a>> {
     if my {
-        return vec![Span::from("my node").blue()];
+        return vec![Span::from("my node").primary(palette)];
     }
 
     if provider.is_mqtt() {
-        return vec![Span::from("MQTT").yellow()];
+        return vec![Span::from("MQTT").warning(palette)];
     }
 
     match (provider.hops(), provider.rssi()) {
         (Some(0), None) => {
-            vec![Span::from(format!("{:.2}dB", provider.snr())).style(Style::new().fg(provider.snr().snr_to_color()))]
+            vec![Span::from(format!("{:.2}dB", provider.snr())).style(provider.snr().snr_to_style(palette))]
         }
         (Some(0), Some(rssi)) => vec![
-            Span::from(format!("{:.2}dB", provider.snr())).style(Style::new().fg(provider.snr().snr_to_color())),
+            Span::from(format!("{:.2}dB", provider.snr())).style(provider.snr().snr_to_style(palette)),
             Span::from("/").dim(),
-            Span::from(format!("{}dbm", rssi)).fg(rssi.rssi_to_color()),
+            Span::from(format!("{}dbm", rssi)).style(rssi.rssi_to_style(palette)),
         ],
         (Some(h), _) => (1..=7)
             .map(|i| match (h, i <= h) {
-                (1..=3, true) => Span::from("❱").green(),
-                (1..=3, false) => Span::from("❱").green().dim(),
-                (4..=5, true) => Span::from("❱").yellow(),
-                (4..=5, false) => Span::from("❱").yellow().dim(),
-                (6..=7, true) => Span::from("❱").red(),
-                (6..=7, false) => Span::from("❱").red().dim(),
+                (1..=3, true) => Span::from("❱").success(palette),
+                (1..=3, false) => Span::from("❱").success(palette).dim(),
+                (4..=5, true) => Span::from("❱").warning(palette),
+                (4..=5, false) => Span::from("❱").warning(palette).dim(),
+                (6..=7, true) => Span::from("❱").error(palette),
+                (6..=7, false) => Span::from("❱").error(palette).dim(),
                 _ => unreachable!(),
             })
             .chain([Span::from(" "), Span::from(h.to_string()).dim()])
             .collect(),
-        _ => vec![Span::from("unknown").dark_gray()],
+        _ => vec![Span::from("unknown").muted(palette)],
     }
 }
 
-pub fn short_name_to_span(node: &Node, my: bool) -> Span<'_> {
-    Span::from(pad_center(&node.short_name(), 6))
-        .black()
-        .patch_style(if my {
-            Style::new().white().on_blue()
-        } else if node.user.is_none() {
-            Style::new().on_yellow()
-        } else if node.id() == "?" {
-            Style::new().on_red()
-        } else if node.is_ignored || node.is_muted {
-            Style::new().black().on_dark_gray()
-        } else {
-            Style::new().on_green()
-        })
+pub fn short_name_to_span<'a>(node: &'a Node, my: bool, palette: &Palette) -> Span<'a> {
+    let span = Span::from(pad_center(&node.short_name(), 6));
+
+    if my {
+        span.badge_primary(palette)
+    } else if node.user.is_none() {
+        span.badge_warning(palette)
+    } else if node.id() == "?" {
+        span.badge_error(palette)
+    } else if node.is_ignored || node.is_muted {
+        span.badge_muted(palette)
+    } else {
+        span.badge_success(palette)
+    }
 }
 
-pub fn short_name_to_span_compact(node: &Node, my: bool) -> Span<'_> {
-    Span::from(pad_left(&node.short_name(), 4)).fg(if my {
-        Color::Blue
+pub fn short_name_to_span_compact<'a>(node: &'a Node, my: bool, palette: &Palette) -> Span<'a> {
+    let span = Span::from(pad_left(&node.short_name(), 4));
+
+    if my {
+        span.primary(palette)
     } else if node.user.is_none() {
-        Color::Yellow
+        span.warning(palette)
     } else if node.id() == "?" {
-        Color::Red
+        span.error(palette)
     } else if node.is_ignored || node.is_muted {
-        Color::DarkGray
+        span.muted(palette)
     } else {
-        Color::Green
-    })
+        span.success(palette)
+    }
 }
 
 pub fn node_labels(node: &Node) -> Vec<Span<'_>> {
@@ -496,22 +504,22 @@ pub fn node_labels(node: &Node) -> Vec<Span<'_>> {
     .collect()
 }
 
-pub fn last_heard_to_spans(node: &Node, my: bool) -> Vec<Span<'_>> {
+pub fn last_heard_to_spans<'a>(node: &'a Node, my: bool, palette: &Palette) -> Vec<Span<'a>> {
     match node.last_heard {
-        Some(_) if my => vec![Span::from("now").blue()],
-        Some(dt) => humanize_time_delta(Timestamp::now().duration_since(dt)),
+        Some(_) if my => vec![Span::from("now").primary(palette)],
+        Some(dt) => humanize_time_delta(Timestamp::now().duration_since(dt), palette),
         None => vec![Span::from("?").dim()],
     }
 }
 
-pub fn delivery_state_to_span<'a>(state: Option<&DeliveryState>) -> Span<'a> {
+pub fn delivery_state_to_span<'a>(state: Option<&DeliveryState>, palette: &Palette) -> Span<'a> {
     match state {
-        Some(DeliveryState::Sending) => Span::from("sending...").dark_gray(),
-        Some(DeliveryState::DeliveredToRecipient) => Span::from("delivered").green(),
-        Some(DeliveryState::DeliveredToRecipientProven) => Span::from("proven ✔").bold().green(),
-        Some(DeliveryState::DeliveryProofFailed) => Span::from("invalid proof ✘").bold().red(),
-        Some(DeliveryState::DeliveredToMesh) => Span::from("ack").green(),
-        Some(DeliveryState::RoutingError(e)) => Span::from(e.as_str_name()).red(),
+        Some(DeliveryState::Sending) => Span::from("sending...").muted(palette),
+        Some(DeliveryState::DeliveredToRecipient) => Span::from("delivered").success(palette),
+        Some(DeliveryState::DeliveredToRecipientProven) => Span::from("proven ✔").bold().success(palette),
+        Some(DeliveryState::DeliveryProofFailed) => Span::from("invalid proof ✘").bold().error(palette),
+        Some(DeliveryState::DeliveredToMesh) => Span::from("ack").success(palette),
+        Some(DeliveryState::RoutingError(e)) => Span::from(e.as_str_name()).error(palette),
         None => Span::default(),
     }
 }

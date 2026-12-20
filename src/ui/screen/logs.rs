@@ -142,6 +142,7 @@ impl Screen for Logs {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, _emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
         self.sync_selection(state);
 
         let v = Layout::vertical([Constraint::Fill(1), Constraint::Length(1)]).split(area);
@@ -149,14 +150,20 @@ impl Screen for Logs {
         if !state.logs.is_empty() {
             let list_builder = ListBuilder::new(|context| {
                 let item = LogRecordWidget {
-                    paragraph: get_record_paragraph(&state.logs[context.index], context.is_selected, false, false),
+                    paragraph: get_record_paragraph(
+                        &state.logs[context.index],
+                        context.is_selected,
+                        false,
+                        false,
+                        &palette,
+                    ),
                 };
 
-                (item, 1)
+                (Themed::new(item, &palette), 1)
             });
 
             let list = ListView::new(list_builder, state.logs.len())
-                .scrollbar(default_scrollbar())
+                .scrollbar(default_scrollbar(&palette))
                 .infinite_scrolling(false)
                 .add_modifier(if self.popup_record.is_some() {
                     Modifier::DIM
@@ -166,7 +173,7 @@ impl Screen for Logs {
 
             list.render(v[0], frame.buffer_mut(), &mut self.list_state);
         } else {
-            PlaceholderWidget::dark_gray("no logs yet").render(v[0], frame.buffer_mut());
+            PlaceholderWidget::dark_gray("no logs yet").render(v[0], frame.buffer_mut(), &palette);
         }
 
         if let Some(record) = &self.popup_record {
@@ -181,25 +188,26 @@ impl Screen for Logs {
                 .title(" expanded view ")
                 .borders(Borders::ALL)
                 .border_type(BorderType::Thick)
-                .border_style(Style::new().white())
+                .border_style(Style::new().foreground(&palette))
                 .padding(Padding::symmetric(1, 0));
 
             let popup_block_area = popup_block.inner(popup_area);
 
-            Clear.render(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut());
+            clear_area(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut(), &palette);
             popup_block.render(popup_area, frame.buffer_mut());
 
-            let paragraph = get_record_paragraph(record, false, true, true);
+            let paragraph = get_record_paragraph(record, false, true, true, &palette);
             let paragraph_lines = paragraph.line_count(popup_block_area.width - 2);
             self.popup_scroll_state = self
                 .popup_scroll_state
                 .content_length(paragraph_lines.saturating_sub(popup_block_area.height as usize) + 1);
 
-            StatefulWidget::render(
+            ThemedStatefulWidget::render(
                 LogRecordWidget { paragraph },
                 popup_block_area,
                 frame.buffer_mut(),
                 &mut self.popup_scroll_state,
+                &palette,
             );
         }
     }
@@ -209,43 +217,46 @@ struct LogRecordWidget<'a> {
     pub paragraph: Paragraph<'a>,
 }
 
-impl<'a> Widget for LogRecordWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for LogRecordWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, _palette: &Palette) {
         let area = Rect::new(area.x, area.y, area.width - 2, area.height);
         self.paragraph.render(area, buf);
     }
 }
 
-impl<'a> StatefulWidget for LogRecordWidget<'a> {
+impl ThemedStatefulWidget for LogRecordWidget<'_> {
     type State = ScrollbarState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State)
-    where
-        Self: Sized,
-    {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let h = Layout::horizontal([Constraint::Fill(1), Constraint::Length(1), Constraint::Length(1)]).split(area);
 
         self.paragraph
             .scroll((state.get_position() as u16, 0))
             .render(h[0], buf);
 
-        default_scrollbar().render(h[2], buf, state);
+        default_scrollbar(palette).render(h[2], buf, state);
     }
 }
 
-fn get_record_paragraph(record: &'_ LogRecord, is_selected: bool, with_source: bool, wrap: bool) -> Paragraph<'_> {
+fn get_record_paragraph<'a>(
+    record: &'a LogRecord,
+    is_selected: bool,
+    with_source: bool,
+    wrap: bool,
+    palette: &Palette,
+) -> Paragraph<'a> {
     Paragraph::new(Line::from(
         vec![
-            Some(Span::from(to_local(record.datetime).strftime("%H:%M:%S").to_string()).dark_gray()),
+            Some(Span::from(to_local(record.datetime).strftime("%H:%M:%S").to_string()).muted(palette)),
             Some(
                 Span::from(format!("{:^7}", record.level.to_string())).style(match record.level {
-                    Level::TRACE | Level::DEBUG => Style::default().green(),
-                    Level::INFO => Style::default().blue(),
-                    Level::WARN => Style::default().yellow(),
-                    Level::ERROR => Style::default().red(),
+                    Level::TRACE | Level::DEBUG => Style::default().success(palette),
+                    Level::INFO => Style::default().primary(palette),
+                    Level::WARN => Style::default().warning(palette),
+                    Level::ERROR => Style::default().error(palette),
                 }),
             ),
-            with_source.then_some(format!("[{}]", record.source).magenta()),
+            with_source.then_some(format!("[{}]", record.source).accent(palette)),
             with_source.then_some(Span::from(" ")),
             Some(Span::from(&record.message)),
         ]

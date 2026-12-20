@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use ratatui::{prelude::*, widgets::Block};
 
 use crate::{
@@ -17,11 +19,8 @@ impl<'a> CompactNodeWidget<'a> {
     }
 }
 
-impl<'a> Widget for CompactNodeWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl<'a> ThemedWidget for CompactNodeWidget<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let area = Rect {
             x: area.x,
             y: area.y,
@@ -70,7 +69,7 @@ impl<'a> Widget for CompactNodeWidget<'a> {
 
         Line::from(
             [
-                Some(short_name_to_span(self.node, self.is_my_node)),
+                Some(short_name_to_span(self.node, self.is_my_node, palette)),
                 Some(Span::from(" ")),
                 Some(Span::from(self.node.long_name())),
             ]
@@ -81,13 +80,13 @@ impl<'a> Widget for CompactNodeWidget<'a> {
         )
         .render(node_name_area, buf);
 
-        Line::from(vec![Span::from(self.node.hw_model()).magenta()]).render(hw_area, buf);
+        Line::from(vec![Span::from(self.node.hw_model()).accent(palette)]).render(hw_area, buf);
         Line::from(vec![Span::from(self.node.role()).dim()]).render(role_area, buf);
-        Line::from(hops_to_spans(self.node, self.is_my_node)).render(hops_area, buf);
+        Line::from(hops_to_spans(self.node, self.is_my_node, palette)).render(hops_area, buf);
 
         Line::from(vec![Span::from(self.node.id()).dim()]).render(node_id_area, buf);
 
-        Line::from(last_heard_to_spans(self.node, self.is_my_node))
+        Line::from(last_heard_to_spans(self.node, self.is_my_node, palette))
             .right_aligned()
             .render(last_heard_area, buf);
     }

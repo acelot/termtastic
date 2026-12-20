@@ -10,6 +10,15 @@ pub fn to_formdata<T: Serialize>(value: &T) -> Result<FormData, FormDataSerializ
     value.serialize(&mut serializer)
 }
 
+pub fn to_enum_variant_name<T: Serialize>(value: &T) -> Result<String, FormDataSerializerError> {
+    let value = serde_json::to_value(value).map_err(|err| FormDataSerializerError::Serde(err.to_string()))?;
+
+    match value {
+        serde_json::Value::String(name) => Ok(name),
+        _ => Err(FormDataSerializerError::UnsupportedType("enum variant")),
+    }
+}
+
 #[derive(thiserror::Error, Debug)]
 pub enum FormDataSerializerError {
     #[error("serde error: {0:#}")]

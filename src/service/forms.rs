@@ -27,11 +27,12 @@ use meshtastic::protobufs::{ChannelSettings, MemberRole, Team, User};
 use rand::RngExt;
 use strum::IntoEnumIterator;
 
-use crate::serde::to_formdata;
+use crate::serde::{to_enum_variant_name, to_formdata};
 use crate::types::{
     AppGeneralConfig, AppUiConfig, Channel, FormBitMaskVariant, FormData, FormEnumVariant, FormId, FormItem,
     FormItemKey, FormItemKind, FormValue, PositionConfigWithPosition, UiAction,
 };
+use crate::ui::theme::Theme;
 use nameof::name_of;
 
 pub static FORMS: LazyLock<HashMap<FormId, Vec<FormItem>>> = LazyLock::new(build_forms);
@@ -217,6 +218,21 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
     forms.insert(
         FormId::AppUi,
         Vec::from([
+            FormItem::new(
+                FormItemKey::Simple(name_of!(theme in AppUiConfig)),
+                "Color Theme",
+                Some("Color theme of the interface. Changes are previewed while choosing."),
+                FormItemKind::Enum(
+                    Theme::iter()
+                        .map(|t| {
+                            FormEnumVariant::new(
+                                t.to_string(),
+                                to_enum_variant_name(&t).expect("theme variant should serialize to a string"),
+                            )
+                        })
+                        .collect(),
+                ),
+            ),
             FormItem::new(
                 FormItemKey::Simple(name_of!(is_top_padding_hidden in AppUiConfig)),
                 "Window: Hide top padding",

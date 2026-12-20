@@ -1,3 +1,6 @@
+use crate::ui::theme::{Palette, ThemedStylize};
+use crate::ui::theme::{Themed, ThemedStatefulWidget, ThemedWidget};
+
 use std::collections::HashMap;
 use std::iter;
 
@@ -450,7 +453,14 @@ impl<'a> NodeInfoWidget<'a> {
         Self { context }
     }
 
-    fn render_info(&self, node: &Node, area: Rect, buf: &mut Buffer, state: &mut NodeInfoWidgetState) {
+    fn render_info(
+        &self,
+        node: &Node,
+        area: Rect,
+        buf: &mut Buffer,
+        state: &mut NodeInfoWidgetState,
+        palette: &Palette,
+    ) {
         let v = Layout::vertical([
             Constraint::Length(3),
             Constraint::Length(3),
@@ -465,24 +475,27 @@ impl<'a> NodeInfoWidget<'a> {
             Some(InfoWidget::new("node number", node.key.to_span())),
             Some(InfoWidget::new("user ID", node.id().to_span())),
         ])
-        .render(v[0], buf);
+        .render(v[0], buf, palette);
 
         // second line
         ColumnsWidget::new([
             Some(InfoWidget::new(
                 "last heard",
-                last_heard_to_spans(node, self.context.is_my_node()),
+                last_heard_to_spans(node, self.context.is_my_node(), palette),
             )),
-            Some(InfoWidget::new("hops", hops_to_spans(node, self.context.is_my_node()))),
+            Some(InfoWidget::new(
+                "hops",
+                hops_to_spans(node, self.context.is_my_node(), palette),
+            )),
             Some(InfoWidget::new(
                 "uptime",
                 self.context
                     .uptime
                     .map(|s| Span::from(humanize_uptime(s)))
-                    .unwrap_or(Span::from("no data").dark_gray().dim()),
+                    .unwrap_or(Span::from("no data").muted(palette).dim()),
             )),
         ])
-        .render(v[1], buf);
+        .render(v[1], buf, palette);
 
         // third line
         ColumnsWidget::new([
@@ -490,24 +503,24 @@ impl<'a> NodeInfoWidget<'a> {
             Some(InfoWidget::new(
                 "public key",
                 if let Some(user) = node.user.as_ref() {
-                    Span::from(format!("{}-byte", user.public_key.len())).green()
+                    Span::from(format!("{}-byte", user.public_key.len())).success(palette)
                 } else {
-                    "none".to_span().red()
+                    "none".to_span().error(palette)
                 },
             )),
             Some(InfoWidget::new(
                 "status",
                 if node.user.is_none() {
-                    Span::from("UNKNOWN").yellow()
+                    Span::from("UNKNOWN").warning(palette)
                 } else {
-                    Span::from("KNOWN").green()
+                    Span::from("KNOWN").success(palette)
                 },
             )),
         ])
-        .render(v[2], buf);
+        .render(v[2], buf, palette);
 
         // fourth line
-        InfoWidget::new("hardware", node.hw_model().to_span().magenta()).render(v[3], buf);
+        InfoWidget::new("hardware", node.hw_model().to_span().accent(palette)).render(v[3], buf, palette);
 
         // delete popup
         if state.is_delete_node_popup_visible {
@@ -516,9 +529,9 @@ impl<'a> NodeInfoWidget<'a> {
                 "confirm",
                 "cancel",
                 40,
-                Color::Red,
+                Style::new().error(palette),
             )
-            .render(area, buf);
+            .render(area, buf, palette);
         }
     }
 
@@ -528,9 +541,10 @@ impl<'a> NodeInfoWidget<'a> {
         area: Rect,
         buf: &mut Buffer,
         state: &mut NodeInfoWidgetState,
+        palette: &Palette,
     ) {
         if self.context.is_my_node() {
-            PlaceholderWidget::dark_gray("not available for node").render(area, buf);
+            PlaceholderWidget::dark_gray("not available for node").render(area, buf, palette);
             return;
         }
 
@@ -542,7 +556,7 @@ impl<'a> NodeInfoWidget<'a> {
 
         // list
         if traceroutes.is_empty() {
-            PlaceholderWidget::dark_gray("press <r> to run traceroute").render(area, buf);
+            PlaceholderWidget::dark_gray("press <r> to run traceroute").render(area, buf, palette);
             return;
         };
 
@@ -554,13 +568,13 @@ impl<'a> NodeInfoWidget<'a> {
                 is_selected: context.is_selected,
             };
 
-            (widget, 2)
+            (Themed::new(widget, palette), 2)
         });
 
         let list = ListView::new(list_builder, traceroutes.len())
             .gap_size(1)
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar())
+            .scrollbar(default_scrollbar(palette))
             .add_modifier(dim_modifier);
 
         list.render(area, buf, &mut state.traceroute_list_state);
@@ -570,12 +584,12 @@ impl<'a> NodeInfoWidget<'a> {
             .traceroute_popup
             .and_then(|message_id| self.context.traceroutes.iter().find(|t| t.message_id == message_id))
         {
-            (TraceroutePopupWidget {
+            TraceroutePopupWidget {
                 traceroute,
                 nodes: self.context.nodes,
                 my_node_key: self.context.my_node_key,
-            })
-            .render(area, buf, &mut state.traceroute_popup_state);
+            }
+            .render(area, buf, &mut state.traceroute_popup_state, palette);
         }
     }
 
@@ -585,9 +599,10 @@ impl<'a> NodeInfoWidget<'a> {
         area: Rect,
         buf: &mut Buffer,
         state: &mut NodeInfoWidgetState,
+        palette: &Palette,
     ) {
         if position.is_empty() {
-            PlaceholderWidget::dark_gray("no position data collected yet").render(area, buf);
+            PlaceholderWidget::dark_gray("no position data collected yet").render(area, buf, palette);
             return;
         };
 
@@ -605,20 +620,20 @@ impl<'a> NodeInfoWidget<'a> {
                 is_selected: context.is_selected,
             };
 
-            (widget, 2)
+            (Themed::new(widget, palette), 2)
         });
 
         let list = ListView::new(list_builder, position.len())
             .gap_size(1)
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar())
+            .scrollbar(default_scrollbar(palette))
             .add_modifier(dim_modifier);
 
         list.render(area, buf, &mut state.position_list_state);
 
         // expanded view
         if let Some(position) = state.position_popup.as_ref() {
-            PositionPopupWidget { position }.render(area, buf, &mut state.position_popup_state);
+            PositionPopupWidget { position }.render(area, buf, &mut state.position_popup_state, palette);
         }
     }
 
@@ -628,9 +643,10 @@ impl<'a> NodeInfoWidget<'a> {
         area: Rect,
         buf: &mut Buffer,
         state: &mut NodeInfoWidgetState,
+        palette: &Palette,
     ) {
         if telemetry.is_empty() {
-            PlaceholderWidget::dark_gray("no telemetry collected yet").render(area, buf);
+            PlaceholderWidget::dark_gray("no telemetry collected yet").render(area, buf, palette);
             return;
         };
 
@@ -642,28 +658,28 @@ impl<'a> NodeInfoWidget<'a> {
                 is_selected: context.is_selected,
             };
 
-            (widget, 1)
+            (Themed::new(widget, palette), 1)
         });
 
         let list = ListView::new(list_builder, telemetry.len())
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar());
+            .scrollbar(default_scrollbar(palette));
 
         list.render(area, buf, &mut state.telemetry_list_state);
     }
 }
 
-impl<'a> StatefulWidget for NodeInfoWidget<'a> {
+impl ThemedStatefulWidget for NodeInfoWidget<'_> {
     type State = NodeInfoWidgetState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let maybe_node = self.context.nodes.get(&self.context.node_key);
 
         let title = match maybe_node {
             Some(node) => Line::from(
                 [
                     Span::from(" "),
-                    short_name_to_span(node, self.context.is_my_node()),
+                    short_name_to_span(node, self.context.is_my_node(), palette),
                     Span::from(" "),
                     Span::from(node.long_name()).bold(),
                 ]
@@ -672,7 +688,7 @@ impl<'a> StatefulWidget for NodeInfoWidget<'a> {
                 .chain(iter::once(Span::from(" ")))
                 .collect_vec(),
             ),
-            None => Line::from(Span::from(" Node not found ").dark_gray()),
+            None => Line::from(Span::from(" Node not found ").muted(palette)),
         };
 
         let block = Block::bordered()
@@ -684,7 +700,7 @@ impl<'a> StatefulWidget for NodeInfoWidget<'a> {
         block.render(area, buf);
 
         let Some(node) = maybe_node else {
-            PlaceholderWidget::dark_gray("node not found").render(block_area, buf);
+            PlaceholderWidget::dark_gray("node not found").render(block_area, buf, palette);
             return;
         };
 
@@ -695,13 +711,13 @@ impl<'a> StatefulWidget for NodeInfoWidget<'a> {
             NodeInfoTab::iter().map(|t| (t as usize, t.to_string())).collect(),
             state.active_tab as usize,
         )
-        .render(v[0], buf);
+        .render(v[0], buf, palette);
 
         match &state.active_tab {
-            NodeInfoTab::Info => self.render_info(node, v[2], buf, state),
-            NodeInfoTab::Traceroutes => self.render_traceroutes(&self.context.traceroutes, v[2], buf, state),
-            NodeInfoTab::Position => self.render_position(self.context.position, v[2], buf, state),
-            NodeInfoTab::Telemetry => self.render_telemetry(self.context.telemetry, v[2], buf, state),
+            NodeInfoTab::Info => self.render_info(node, v[2], buf, state, palette),
+            NodeInfoTab::Traceroutes => self.render_traceroutes(&self.context.traceroutes, v[2], buf, state, palette),
+            NodeInfoTab::Position => self.render_position(self.context.position, v[2], buf, state, palette),
+            NodeInfoTab::Telemetry => self.render_telemetry(self.context.telemetry, v[2], buf, state, palette),
         }
     }
 }

@@ -1,9 +1,13 @@
+use crate::ui::helpers::clear_area;
+use crate::ui::theme::ThemedStatefulWidget;
+use crate::ui::theme::{Palette, ThemedStylize};
+
 use std::marker::PhantomData;
 
 use crossterm::event::Event;
 use ratatui::{
     prelude::*,
-    widgets::{Block, BorderType, Clear, Padding, StatefulWidget, Widget},
+    widgets::{Block, BorderType, Padding, StatefulWidget, Widget},
 };
 use tui_widget_list::{ListBuilder, ListState, ListView};
 
@@ -60,10 +64,10 @@ impl<'a> PopupDropdownWidget<'a> {
     }
 }
 
-impl<'a> StatefulWidget for PopupDropdownWidget<'a> {
+impl<'a> ThemedStatefulWidget for PopupDropdownWidget<'a> {
     type State = PopupDropdownState<'a>;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let height = state.variants.len().min(MAX_VISIBLE_DROPDOWN_ITEMS) as u16 + 2;
         let popup_area = area.centered(Constraint::Length(self.width), Constraint::Length(height));
 
@@ -74,7 +78,7 @@ impl<'a> StatefulWidget for PopupDropdownWidget<'a> {
 
         let popup_block_area = popup_block.inner(popup_area);
 
-        Clear.render(popup_area.outer(Margin::new(1, 0)), buf);
+        clear_area(popup_area.outer(Margin::new(1, 0)), buf, palette);
         popup_block.render(popup_area, buf);
 
         if state.list_state.selected.is_none() && !state.variants.is_empty() {
@@ -90,37 +94,19 @@ impl<'a> StatefulWidget for PopupDropdownWidget<'a> {
         let list_builder = ListBuilder::new(|context| {
             let variant = state.variants.get(context.index).unwrap();
 
-            let item = DropdownItemWidget {
-                text: &variant.title,
-                is_selected: context.is_selected,
-            };
+            let item = Line::from(Span::from(variant.title.clone())).patch_style(if context.is_selected {
+                Style::new().selection(palette)
+            } else {
+                Style::new()
+            });
 
             (item, 1)
         });
 
         let list = ListView::new(list_builder, state.variants.len())
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar());
+            .scrollbar(default_scrollbar(palette));
 
         list.render(popup_block_area, buf, &mut state.list_state);
-    }
-}
-
-struct DropdownItemWidget<'a> {
-    pub text: &'a str,
-    pub is_selected: bool,
-}
-
-impl<'a> Widget for DropdownItemWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
-        let area = Rect::new(area.x, area.y, area.width - 2, area.height);
-
-        Line::from(Span::from(self.text))
-            .patch_style(if self.is_selected {
-                Style::new().black().on_yellow()
-            } else {
-                Style::new()
-            })
-            .render(area, buf);
     }
 }

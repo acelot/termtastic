@@ -1,0 +1,599 @@
+.Default[data-name="Default (use terminal colors)"] {
+  --bg: reset;
+  --fg: reset;
+  --muted: darkgray;
+  --accent: magenta;
+  --primary: blue;
+  --info: cyan;
+  --success: green;
+  --warning: yellow;
+  --error: red;
+  --error-fg: white;
+  --changed: cyan;
+  --selection-fg: black;
+  --selection-bg: yellow;
+  --selection-changed-fg: white;
+  --selection-changed-bg: cyan;
+  --border: darkgray;
+  --border-focused: yellow;
+}
+
+.CatppuccinMocha[data-name="Catppuccin Mocha"] {
+  --bg: #1e1e2e;
+  --fg: #cdd6f4;
+  --muted: #585b70;
+  --accent: #cba6f7;
+  --primary: #89b4fa;
+  --info: #89dceb;
+  --success: #a6e3a1;
+  --warning: #f9e2af;
+  --error: #f38ba8;
+  --error-fg: black;
+  --changed: #89dceb;
+  --selection-fg: black;
+  --selection-bg: #f9e2af;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #89dceb;
+  --border: #585b70;
+  --border-focused: #f9e2af;
+}
+
+.CatppuccinLatte[data-name="Catppuccin Latte"] {
+  --bg: #eff1f5;
+  --fg: #4c4f69;
+  --muted: #6c6f85;
+  --accent: #8839ef;
+  --primary: #1e66f5;
+  --info: #179299;
+  --success: #40a02b;
+  --warning: #df8e1d;
+  --error: #d20f39;
+  --error-fg: white;
+  --changed: #179299;
+  --selection-fg: black;
+  --selection-bg: #df8e1d;
+  --selection-changed-fg: white;
+  --selection-changed-bg: #179299;
+  --border: #6c6f85;
+  --border-focused: #df8e1d;
+}
+
+.Dracula[data-name="Dracula"] {
+  --bg: #282a36;
+  --fg: #f8f8f2;
+  --muted: #6272a4;
+  --accent: #ff79c6;
+  --primary: #bd93f9;
+  --info: #8be9fd;
+  --success: #50fa7b;
+  --warning: #f1fa8c;
+  --error: #ff6e6e;
+  --error-fg: black;
+  --changed: #8be9fd;
+  --selection-fg: black;
+  --selection-bg: #f1fa8c;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #8be9fd;
+  --border: #6272a4;
+  --border-focused: #f1fa8c;
+}
+
+.GruvboxDark[data-name="Gruvbox Dark"] {
+  --bg: #282828;
+  --fg: #ebdbb2;
+  --muted: #928374;
+  --accent: #b16286;
+  --primary: #458588;
+  --info: #689d6a;
+  --success: #98971a;
+  --warning: #d79921;
+  --error: #fb4934;
+  --error-fg: white;
+  --changed: #689d6a;
+  --selection-fg: black;
+  --selection-bg: #d79921;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #689d6a;
+  --border: #928374;
+  --border-focused: #d79921;
+}
+
+.Nord[data-name="Nord"] {
+  --bg: #2e3440;
+  --fg: #d8dee9;
+  --muted: #4c566a;
+  --accent: #b48ead;
+  --primary: #81a1c1;
+  --info: #88c0d0;
+  --success: #a3be8c;
+  --warning: #ebcb8b;
+  --error: #bf616a;
+  --error-fg: white;
+  --changed: #88c0d0;
+  --selection-fg: black;
+  --selection-bg: #ebcb8b;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #88c0d0;
+  --border: #4c566a;
+  --border-focused: #ebcb8b;
+}
+
+.TokyoNight[data-name="Tokyo Night"] {
+  --bg: #1a1b26;
+  --fg: #c0caf5;
+  --muted: #414868;
+  --accent: #bb9af7;
+  --primary: #7aa2f7;
+  --info: #7dcfff;
+  --success: #9ece6a;
+  --warning: #e0af68;
+  --error: #f7768e;
+  --error-fg: black;
+  --changed: #7dcfff;
+  --selection-fg: black;
+  --selection-bg: #e0af68;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #7dcfff;
+  --border: #414868;
+  --border-focused: #e0af68;
+}
+
+.OneDark[data-name="One Dark"] {
+  --bg: #282c34;
+  --fg: #abb2bf;
+  --muted: #5c6370;
+  --accent: #c678dd;
+  --primary: #61afef;
+  --info: #56b6c2;
+  --success: #98c379;
+  --warning: #d19a66;
+  --error: #e06c75;
+  --error-fg: black;
+  --changed: #56b6c2;
+  --selection-fg: black;
+  --selection-bg: #d19a66;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #56b6c2;
+  --border: #5c6370;
+  --border-focused: #d19a66;
+}
+
+.SolarizedDark[data-name="Solarized Dark"] {
+  --bg: #002b36;
+  --fg: #839496;
+  --muted: #586e75;
+  --accent: #d33682;
+  --primary: #268bd2;
+  --info: #2aa198;
+  --success: #859900;
+  --warning: #b58900;
+  --error: #cb4b16;
+  --error-fg: white;
+  --changed: #2aa198;
+  --selection-fg: black;
+  --selection-bg: #b58900;
+  --selection-changed-fg: white;
+  --selection-changed-bg: #2aa198;
+  --border: #586e75;
+  --border-focused: #b58900;
+}
+
+.SolarizedLight[data-name="Solarized Light"] {
+  --bg: #fdf6e3;
+  --fg: #657b83;
+  --muted: #93a1a1;
+  --accent: #d33682;
+  --primary: #268bd2;
+  --info: #2aa198;
+  --success: #859900;
+  --warning: #b58900;
+  --error: #cb4b16;
+  --error-fg: white;
+  --changed: #2aa198;
+  --selection-fg: black;
+  --selection-bg: #b58900;
+  --selection-changed-fg: white;
+  --selection-changed-bg: #2aa198;
+  --border: #93a1a1;
+  --border-focused: #b58900;
+}
+
+.GitHubDark[data-name="GitHub Dark"] {
+  --bg: #0d1117;
+  --fg: #c9d1d9;
+  --muted: #6e7681;
+  --accent: #bc8cff;
+  --primary: #58a6ff;
+  --info: #39c5cf;
+  --success: #3fb950;
+  --warning: #d29922;
+  --error: #ffa198;
+  --error-fg: black;
+  --changed: #39c5cf;
+  --selection-fg: black;
+  --selection-bg: #d29922;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #39c5cf;
+  --border: #6e7681;
+  --border-focused: #d29922;
+}
+
+.Kanagawa[data-name="Kanagawa"] {
+  --bg: #1f1f28;
+  --fg: #dcd7ba;
+  --muted: #727169;
+  --accent: #957fb8;
+  --primary: #7e9cd8;
+  --info: #6a9589;
+  --success: #76946a;
+  --warning: #c0a36e;
+  --error: #e82424;
+  --error-fg: white;
+  --changed: #6a9589;
+  --selection-fg: black;
+  --selection-bg: #c0a36e;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #6a9589;
+  --border: #727169;
+  --border-focused: #c0a36e;
+}
+
+.KanagawaDragon[data-name="Kanagawa Dragon"] {
+  --bg: #181616;
+  --fg: #c5c9c5;
+  --muted: #a6a69c;
+  --accent: #a292a3;
+  --primary: #8ba4b0;
+  --info: #8ea4a2;
+  --success: #8a9a7b;
+  --warning: #c4b28a;
+  --error: #e46876;
+  --error-fg: black;
+  --changed: #8ea4a2;
+  --selection-fg: black;
+  --selection-bg: #c4b28a;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #8ea4a2;
+  --border: #a6a69c;
+  --border-focused: #c4b28a;
+}
+
+.CatppuccinFrappe[data-name="Catppuccin Frappé"] {
+  --bg: #303446;
+  --fg: #c6d0f5;
+  --muted: #626880;
+  --accent: #ca9ee6;
+  --primary: #8caaee;
+  --info: #85c1dc;
+  --success: #a6d189;
+  --warning: #e5c890;
+  --error: #e78284;
+  --error-fg: black;
+  --changed: #85c1dc;
+  --selection-fg: black;
+  --selection-bg: #e5c890;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #85c1dc;
+  --border: #626880;
+  --border-focused: #e5c890;
+}
+
+.CatppuccinMacchiato[data-name="Catppuccin Macchiato"] {
+  --bg: #24273a;
+  --fg: #cad3f5;
+  --muted: #5b6078;
+  --accent: #c6a0f6;
+  --primary: #8aadf4;
+  --info: #7dc4e4;
+  --success: #a6da95;
+  --warning: #eed49f;
+  --error: #ed8796;
+  --error-fg: black;
+  --changed: #7dc4e4;
+  --selection-fg: black;
+  --selection-bg: #eed49f;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #7dc4e4;
+  --border: #5b6078;
+  --border-focused: #eed49f;
+}
+
+.GruvboxLight[data-name="Gruvbox Light"] {
+  --bg: #fbf1c7;
+  --fg: #3c3836;
+  --muted: #928374;
+  --accent: #b16286;
+  --primary: #458588;
+  --info: #689d6a;
+  --success: #98971a;
+  --warning: #d79921;
+  --error: #9d0006;
+  --error-fg: white;
+  --changed: #689d6a;
+  --selection-fg: black;
+  --selection-bg: #d79921;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #689d6a;
+  --border: #928374;
+  --border-focused: #d79921;
+}
+
+.RosePine[data-name="Rosé Pine"] {
+  --bg: #191724;
+  --fg: #e0def4;
+  --muted: #6e6a86;
+  --accent: #c4a7e7;
+  --primary: #9ccfd8;
+  --info: #ebbcba;
+  --success: #31748f;
+  --warning: #f6c177;
+  --error: #eb6f92;
+  --error-fg: black;
+  --changed: #ebbcba;
+  --selection-fg: black;
+  --selection-bg: #f6c177;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #ebbcba;
+  --border: #6e6a86;
+  --border-focused: #f6c177;
+}
+
+.RosePineMoon[data-name="Rosé Pine Moon"] {
+  --bg: #232136;
+  --fg: #e0def4;
+  --muted: #6e6a86;
+  --accent: #c4a7e7;
+  --primary: #9ccfd8;
+  --info: #ea9a97;
+  --success: #3e8fb0;
+  --warning: #f6c177;
+  --error: #eb6f92;
+  --error-fg: black;
+  --changed: #ea9a97;
+  --selection-fg: black;
+  --selection-bg: #f6c177;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #ea9a97;
+  --border: #6e6a86;
+  --border-focused: #f6c177;
+}
+
+.RosePineDawn[data-name="Rosé Pine Dawn"] {
+  --bg: #faf4ed;
+  --fg: #575279;
+  --muted: #9893a5;
+  --accent: #907aa9;
+  --primary: #56949f;
+  --info: #d7827e;
+  --success: #286983;
+  --warning: #ea9d34;
+  --error: #b4637a;
+  --error-fg: white;
+  --changed: #d7827e;
+  --selection-fg: black;
+  --selection-bg: #ea9d34;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #d7827e;
+  --border: #9893a5;
+  --border-focused: #ea9d34;
+}
+
+.EverforestDark[data-name="Everforest Dark"] {
+  --bg: #2d353b;
+  --fg: #d3c6aa;
+  --muted: #7a8478;
+  --accent: #d699b6;
+  --primary: #7fbbb3;
+  --info: #83c092;
+  --success: #a7c080;
+  --warning: #dbbc7f;
+  --error: #e67e80;
+  --error-fg: black;
+  --changed: #83c092;
+  --selection-fg: black;
+  --selection-bg: #dbbc7f;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #83c092;
+  --border: #7a8478;
+  --border-focused: #dbbc7f;
+}
+
+.Monokai[data-name="Monokai"] {
+  --bg: #272822;
+  --fg: #f8f8f2;
+  --muted: #75715e;
+  --accent: #ae81ff;
+  --primary: #66d9ef;
+  --info: #a1efe4;
+  --success: #a6e22e;
+  --warning: #f4bf75;
+  --error: #f92672;
+  --error-fg: white;
+  --changed: #a1efe4;
+  --selection-fg: black;
+  --selection-bg: #f4bf75;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #a1efe4;
+  --border: #75715e;
+  --border-focused: #f4bf75;
+}
+
+.Nightfox[data-name="Nightfox"] {
+  --bg: #192330;
+  --fg: #cdcecf;
+  --muted: #575860;
+  --accent: #9d79bc;
+  --primary: #719cd6;
+  --info: #63cdcf;
+  --success: #81b29a;
+  --warning: #dbc074;
+  --error: #d16983;
+  --error-fg: black;
+  --changed: #63cdcf;
+  --selection-fg: black;
+  --selection-bg: #dbc074;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #63cdcf;
+  --border: #575860;
+  --border-focused: #dbc074;
+}
+
+.AyuDark[data-name="Ayu Dark"] {
+  --bg: #0a0e14;
+  --fg: #b3b1ad;
+  --muted: #686868;
+  --accent: #fae994;
+  --primary: #53bdfa;
+  --info: #90e1c6;
+  --success: #91b362;
+  --warning: #f9af4f;
+  --error: #f07178;
+  --error-fg: black;
+  --changed: #90e1c6;
+  --selection-fg: black;
+  --selection-bg: #f9af4f;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #90e1c6;
+  --border: #686868;
+  --border-focused: #f9af4f;
+}
+
+.OneLight[data-name="One Light"] {
+  --bg: #fafafa;
+  --fg: #383a42;
+  --muted: #4f525e;
+  --accent: #a626a4;
+  --primary: #4078f2;
+  --info: #0184bc;
+  --success: #50a14f;
+  --warning: #c18401;
+  --error: #e45649;
+  --error-fg: white;
+  --changed: #0184bc;
+  --selection-fg: black;
+  --selection-bg: #c18401;
+  --selection-changed-fg: white;
+  --selection-changed-bg: #0184bc;
+  --border: #4f525e;
+  --border-focused: #c18401;
+}
+
+.GitHubLight[data-name="GitHub Light"] {
+  --bg: #ffffff;
+  --fg: #24292f;
+  --muted: #57606a;
+  --accent: #8250df;
+  --primary: #0969da;
+  --info: #1b7c83;
+  --success: #116329;
+  --warning: #4d2d00;
+  --error: #a40e26;
+  --error-fg: white;
+  --changed: #1b7c83;
+  --selection-fg: white;
+  --selection-bg: #4d2d00;
+  --selection-changed-fg: white;
+  --selection-changed-bg: #1b7c83;
+  --border: #57606a;
+  --border-focused: #4d2d00;
+}
+
+.Zenburn[data-name="Zenburn"] {
+  --bg: #3f3f3f;
+  --fg: #dcdccc;
+  --muted: #709080;
+  --accent: #dc8cc3;
+  --primary: #506070;
+  --info: #8cd0d3;
+  --success: #60b48a;
+  --warning: #f0dfaf;
+  --error: #dca3a3;
+  --error-fg: black;
+  --changed: #8cd0d3;
+  --selection-fg: black;
+  --selection-bg: #f0dfaf;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #8cd0d3;
+  --border: #709080;
+  --border-focused: #f0dfaf;
+}
+
+.Matrix[data-name="Matrix"] {
+  --bg: #0d0208;
+  --fg: #00ff41;
+  --muted: #2a7a3b;
+  --accent: #f8f8f2;
+  --primary: #00d26a;
+  --info: #2bd9a3;
+  --success: #33ff77;
+  --warning: #f5d547;
+  --error: #ff3b3b;
+  --error-fg: white;
+  --changed: #2bd9a3;
+  --selection-fg: black;
+  --selection-bg: #00ff41;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #2bd9a3;
+  --border: #2a7a3b;
+  --border-focused: #00ff41;
+}
+
+.HelloKitty[data-name="Hello Kitty"] {
+  --bg: #fff5fa;
+  --fg: #4a2c3a;
+  --muted: #a17a8f;
+  --accent: #e82a6b;
+  --primary: #f06292;
+  --info: #4fb8dd;
+  --success: #43a67a;
+  --warning: #e09a2b;
+  --error: #d93a5a;
+  --error-fg: white;
+  --changed: #4fb8dd;
+  --selection-fg: black;
+  --selection-bg: #ffa6c9;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #4fb8dd;
+  --border: #d9a7bd;
+  --border-focused: #e82a6b;
+}
+
+.BlackAndWhite[data-name="Black and White"] {
+  --bg: #000000;
+  --fg: #ffffff;
+  --muted: #808080;
+  --accent: #ffffff;
+  --primary: #ffffff;
+  --info: #ffffff;
+  --success: #ffffff;
+  --warning: #ffffff;
+  --error: #ffffff;
+  --error-fg: black;
+  --changed: #ffffff;
+  --selection-fg: black;
+  --selection-bg: #ffffff;
+  --selection-changed-fg: white;
+  --selection-changed-bg: #333333;
+  --border: #808080;
+  --border-focused: #ffffff;
+}
+
+.ShadesOfGray[data-name="Shades of Gray"] {
+  --bg: #202020;
+  --fg: #d4d4d4;
+  --muted: #6e6e6e;
+  --accent: #b0b0b0;
+  --primary: #a8a8a8;
+  --info: #b8b8b8;
+  --success: #949494;
+  --warning: #d0d0d0;
+  --error: #8c8c8c;
+  --error-fg: black;
+  --changed: #b8b8b8;
+  --selection-fg: black;
+  --selection-bg: #cccccc;
+  --selection-changed-fg: black;
+  --selection-changed-bg: #b8b8b8;
+  --border: #5a5a5a;
+  --border-focused: #d0d0d0;
+}

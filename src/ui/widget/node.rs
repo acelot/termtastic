@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use ratatui::{
     prelude::*,
     widgets::{Block, Borders, Padding},
@@ -20,11 +22,8 @@ impl<'a> NodeWidget<'a> {
     }
 }
 
-impl<'a> Widget for NodeWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl<'a> ThemedWidget for NodeWidget<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let area = Rect {
             x: area.x,
             y: area.y,
@@ -39,11 +38,11 @@ impl<'a> Widget for NodeWidget<'a> {
             } else {
                 symbols::border::PLAIN
             })
-            .border_style(Style::new().fg(if self.is_selected {
-                Color::Yellow
+            .border_style(if self.is_selected {
+                Style::new().border_focused(palette)
             } else {
-                Color::DarkGray
-            }))
+                Style::new().border(palette)
+            })
             .padding(Padding::symmetric(1, 0));
 
         let block_area = block.inner(area);
@@ -61,7 +60,7 @@ impl<'a> Widget for NodeWidget<'a> {
         // first line
         Line::from(
             [
-                Some(short_name_to_span(self.node, self.is_my_node)),
+                Some(short_name_to_span(self.node, self.is_my_node, palette)),
                 Some(Span::from(" ")),
                 Some(Span::from(self.node.long_name())),
             ]
@@ -72,18 +71,18 @@ impl<'a> Widget for NodeWidget<'a> {
         )
         .render(node_name_area, buf);
 
-        Line::from(hops_to_spans(self.node, self.is_my_node)).render(hops_area, buf);
+        Line::from(hops_to_spans(self.node, self.is_my_node, palette)).render(hops_area, buf);
 
-        Line::from(last_heard_to_spans(self.node, self.is_my_node))
+        Line::from(last_heard_to_spans(self.node, self.is_my_node, palette))
             .right_aligned()
             .render(last_heard_area, buf);
 
         // second line
-        Line::from(vec![Span::from(self.node.hw_model()).magenta()]).render(hw_area, buf);
+        Line::from(vec![Span::from(self.node.hw_model()).accent(palette)]).render(hw_area, buf);
 
-        Line::from(vec![Span::from(self.node.role()).dark_gray()]).render(role_area, buf);
+        Line::from(vec![Span::from(self.node.role()).muted(palette)]).render(role_area, buf);
 
-        Line::from(vec![Span::from(self.node.id()).dark_gray()])
+        Line::from(vec![Span::from(self.node.id()).muted(palette)])
             .right_aligned()
             .render(node_id_area, buf);
     }

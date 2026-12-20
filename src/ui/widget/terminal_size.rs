@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use ratatui::prelude::*;
 use ratatui::widgets::Paragraph;
 
@@ -11,15 +13,12 @@ impl TerminalSizeWidget {
     }
 }
 
-impl Widget for TerminalSizeWidget {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for TerminalSizeWidget {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let v = Layout::vertical([Constraint::Fill(1), Constraint::Length(3), Constraint::Fill(1)]).split(area);
 
         Paragraph::new(vec![
-            Line::from(Span::from(" TERMINAL SIZE IS TOO SMALL! ").style(Style::new().white().on_red())),
+            Line::from(Span::from(" TERMINAL SIZE IS TOO SMALL! ").style(Style::new().error_badge(palette))),
             Line::default(),
             Line::from(format!(
                 "{}x{} [{}x{}]",

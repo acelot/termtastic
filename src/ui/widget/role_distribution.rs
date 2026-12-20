@@ -1,3 +1,6 @@
+use crate::ui::theme::{Palette, ThemedStylize};
+use crate::ui::theme::{Themed, ThemedStatefulWidget, ThemedWidget};
+
 use ordermap::OrderMap;
 use ratatui::{
     prelude::*,
@@ -22,17 +25,14 @@ impl RoleDistributionWidget {
     }
 }
 
-impl StatefulWidget for RoleDistributionWidget {
+impl ThemedStatefulWidget for RoleDistributionWidget {
     type State = RoleDistributionWidgetState;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State)
-    where
-        Self: Sized,
-    {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0))
             .title_top(" top roles ");
 
@@ -40,7 +40,7 @@ impl StatefulWidget for RoleDistributionWidget {
         block.render(area, buf);
 
         if self.data.stat.is_empty() {
-            PlaceholderWidget::dark_gray("no data").render(block_area, buf);
+            PlaceholderWidget::dark_gray("no data").render(block_area, buf, palette);
             return;
         };
 
@@ -59,7 +59,7 @@ impl StatefulWidget for RoleDistributionWidget {
                 total_length,
             };
 
-            (item, 1)
+            (Themed::new(item, palette), 1)
         });
 
         let list = ListView::new(list_builder, self.data.stat.len());
@@ -77,8 +77,8 @@ struct ListItemWidget<'a> {
     pub total_length: u16,
 }
 
-impl<'a> Widget for ListItemWidget<'a> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl<'a> ThemedWidget for ListItemWidget<'a> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let h = Layout::horizontal([
             Constraint::Length(2),
             Constraint::Length(1),
@@ -91,17 +91,17 @@ impl<'a> Widget for ListItemWidget<'a> {
         .split(area);
 
         Span::from((self.index + 1).to_string())
-            .dark_gray()
+            .muted(palette)
             .dim()
             .render(h[0], buf);
 
         Span::from(self.role).render(h[2], buf);
 
-        Line::from(Span::from(self.online.to_string()).green())
+        Line::from(Span::from(self.online.to_string()).success(palette))
             .right_aligned()
             .render(h[4], buf);
 
-        Line::from(Span::from(self.total.to_string()).dark_gray())
+        Line::from(Span::from(self.total.to_string()).muted(palette))
             .right_aligned()
             .render(h[6], buf);
     }

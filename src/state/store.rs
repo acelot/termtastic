@@ -104,6 +104,7 @@ impl Store {
                     state.nodes_filter = cfg.nodes_filter;
                     state.app_ui_config = cfg.ui_config;
                     state.app_general_config = cfg.general_config;
+                    state.theme_preview = None;
                     state.dashboard_layout = cfg.dashboard_layout;
 
                     update_nodes_view(state);
@@ -1057,6 +1058,7 @@ impl Store {
                     state.settings_form_data = None;
                     state.settings_form_is_changed = false;
                     state.settings_form_state = SettingsFormState::Loading { id };
+                    state.theme_preview = None;
                 });
 
                 true
@@ -1067,6 +1069,7 @@ impl Store {
                     state.settings_form_data = None;
                     state.settings_form_is_changed = false;
                     state.settings_form_state = SettingsFormState::LoadingFailed { id, error };
+                    state.theme_preview = None;
                 });
 
                 true
@@ -1112,6 +1115,7 @@ impl Store {
                     state.settings_form_data = None;
                     state.settings_form_is_changed = false;
                     state.settings_form_state = SettingsFormState::Inactive;
+                    state.theme_preview = None;
                 });
 
                 true
@@ -1120,6 +1124,7 @@ impl Store {
                 self.state_tx.send_modify(|state| {
                     state.settings_form_data = state.settings_form_original_data.clone();
                     state.settings_form_is_changed = false;
+                    state.theme_preview = None;
                 });
 
                 true
@@ -1147,12 +1152,27 @@ impl Store {
                 }
 
                 state.settings_form_is_changed = state.settings_form_data != state.settings_form_original_data;
+                state.theme_preview = None;
 
                 true
             }),
+            StateAction::ThemePreviewSet(theme) => {
+                self.state_tx.send_if_modified(|state| {
+                    if state.theme_preview == theme {
+                        return false;
+                    }
+
+                    state.theme_preview = theme;
+
+                    true
+                });
+
+                true
+            }
             StateAction::AppUiConfigSet(config) => {
                 self.state_tx.send_modify(|state| {
                     state.app_ui_config = config;
+                    state.theme_preview = None;
                 });
 
                 true

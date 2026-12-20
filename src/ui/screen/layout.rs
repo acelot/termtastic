@@ -138,8 +138,12 @@ impl<'a> Screen for Layout<'a> {
     }
 
     fn render(&mut self, state: &State, frame: &mut Frame, area: Rect, emit: &impl Fn(UiAction)) {
+        let palette = state.theme().palette();
+        let frame_area = frame.area();
+        frame.buffer_mut().set_style(frame_area, palette.base_style());
+
         if area.width < MIN_TERMINAL_SIZE.0 || area.height < MIN_TERMINAL_SIZE.1 {
-            TerminalSizeWidget::new(MIN_TERMINAL_SIZE).render(area, frame.buffer_mut());
+            TerminalSizeWidget::new(MIN_TERMINAL_SIZE).render(area, frame.buffer_mut(), &palette);
             return;
         }
 
@@ -170,16 +174,16 @@ impl<'a> Screen for Layout<'a> {
         let hotkeys_widget = HotkeysWidget::new(self.get_hotkeys(state));
 
         let [header_area, _, tabs_area, _, content_area, hotkeys_area] = RatatuiLayout::vertical([
-            Constraint::Length(1),                                  // header
-            Constraint::Length(1),                                  // gap
-            Constraint::Length(1),                                  // tabs
-            Constraint::Length(1),                                  // gap
-            Constraint::Fill(1),                                    // content
-            Constraint::Length(hotkeys_widget.height(area) as u16), // hotkeys
+            Constraint::Length(1),                                            // header
+            Constraint::Length(1),                                            // gap
+            Constraint::Length(1),                                            // tabs
+            Constraint::Length(1),                                            // gap
+            Constraint::Fill(1),                                              // content
+            Constraint::Length(hotkeys_widget.height(area, &palette) as u16), // hotkeys
         ])
         .areas(area);
 
-        HeaderWidget::new(HeaderContext::from(state)).render(header_area, frame.buffer_mut());
+        HeaderWidget::new(HeaderContext::from(state)).render(header_area, frame.buffer_mut(), &palette);
 
         TabsWidget::new(
             Tab::iter()
@@ -201,10 +205,10 @@ impl<'a> Screen for Layout<'a> {
                 .collect(),
             state.active_tab as usize,
         )
-        .render(tabs_area, frame.buffer_mut());
+        .render(tabs_area, frame.buffer_mut(), &palette);
 
         if self.last_tab != state.active_tab {
-            Clear.render(content_area, frame.buffer_mut());
+            clear_area(content_area, frame.buffer_mut(), &palette);
             self.last_tab = state.active_tab;
         }
 
@@ -219,18 +223,19 @@ impl<'a> Screen for Layout<'a> {
         }
 
         // hotkeys
-        hotkeys_widget.render(hotkeys_area, frame.buffer_mut());
+        hotkeys_widget.render(hotkeys_area, frame.buffer_mut(), &palette);
 
         // node info popup
         if let Some(node_key) = state.nodeinfo_key {
             let popup_area = area.centered(Constraint::Length(60), Constraint::Length(17));
 
-            Clear.render(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut());
+            clear_area(popup_area.outer(Margin::new(1, 0)), frame.buffer_mut(), &palette);
 
             NodeInfoWidget::new((node_key, state).into()).render(
                 popup_area,
                 frame.buffer_mut(),
                 &mut self.nodeinfo_widget_state,
+                &palette,
             );
         }
 
@@ -255,28 +260,29 @@ impl<'a> Screen for Layout<'a> {
                 height: 3,
             };
 
-            let (border_color, text_color) = match kind {
-                ToastKind::Success => (Color::Green, Color::Green),
-                ToastKind::Normal => (Color::DarkGray, Color::White),
-                ToastKind::Warning => (Color::DarkGray, Color::Yellow),
-                ToastKind::Error => (Color::Red, Color::Red),
+            let (border_style, text_span) = match kind {
+                ToastKind::Success => (Style::new().success(&palette), Span::from(text).success(&palette)),
+                ToastKind::Normal => (Style::new().muted(&palette), Span::from(text).foreground(&palette)),
+                ToastKind::Warning => (Style::new().muted(&palette), Span::from(text).warning(&palette)),
+                ToastKind::Error => (Style::new().error(&palette), Span::from(text).error(&palette)),
             };
 
             let toast_block = Block::new()
                 .borders(Borders::ALL)
                 .border_type(BorderType::Thick)
-                .border_style(Style::new().fg(border_color))
+                .border_style(border_style)
                 .padding(Padding::symmetric(1, 0));
 
             let toast_block_area = toast_block.inner(toast_area);
 
-            Clear.render(toast_area.outer(Margin::new(1, 0)), frame.buffer_mut());
+            clear_area(toast_area.outer(Margin::new(1, 0)), frame.buffer_mut(), &palette);
             toast_block.render(toast_area, frame.buffer_mut());
 
-            Paragraph::new(Span::from(text))
-                .fg(text_color)
+            Paragraph::new(text_span)
                 .centered()
                 .render(toast_block_area, frame.buffer_mut());
         }
+
+        apply_theme_colors(frame.area(), frame.buffer_mut(), &palette);
     }
 }

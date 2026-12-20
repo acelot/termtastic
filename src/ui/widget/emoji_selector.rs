@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStatefulWidget, ThemedStylize};
+
 use std::marker::PhantomData;
 
 use crossterm::event::{Event, KeyCode, KeyEvent};
@@ -120,10 +122,10 @@ impl<'a> EmojiSelectorWidget<'a> {
     }
 }
 
-impl<'a> StatefulWidget for EmojiSelectorWidget<'a> {
+impl<'a> ThemedStatefulWidget for EmojiSelectorWidget<'a> {
     type State = EmojiSelectorState<'a>;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let block = Block::bordered()
             .border_type(BorderType::Thick)
             .padding(Padding::symmetric(1, 0))
@@ -139,7 +141,7 @@ impl<'a> StatefulWidget for EmojiSelectorWidget<'a> {
         // input
         let input_block = Block::bordered()
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0));
 
         let input_block_area = input_block.inner(v[0]);
@@ -160,7 +162,7 @@ impl<'a> StatefulWidget for EmojiSelectorWidget<'a> {
         });
 
         let list = ListView::new(list_builder, state.emojis.len())
-            .scrollbar(default_scrollbar())
+            .scrollbar(default_scrollbar(palette))
             .infinite_scrolling(false);
 
         list.render(v[1], buf, &mut state.list_state);

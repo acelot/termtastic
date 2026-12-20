@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use std::time::Duration;
 
 use ratatui::prelude::*;
@@ -5,7 +7,7 @@ use ratatui::prelude::*;
 use crate::{
     state::State,
     types::{ConnectionState, DbLoadState, Node, TracerouteIndicatorState},
-    ui::helpers::{BatteryLevelColorExt, short_name_to_span},
+    ui::helpers::{BatteryLevelStyleExt, short_name_to_span},
 };
 
 #[derive(Debug, Clone)]
@@ -65,66 +67,64 @@ impl<'a> HeaderWidget<'a> {
     }
 }
 
-impl Widget for HeaderWidget<'_> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl ThemedWidget for HeaderWidget<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let left_spans: Vec<Span<'_>> = [
-            Some(Span::from(crate::APP_NAME).magenta().bold()),
+            Some(Span::from(crate::APP_NAME).accent(palette).bold()),
             Some(Span::from(" ")),
-            Some(Span::from(crate::APP_VERSION).dark_gray()),
+            Some(Span::from(crate::APP_VERSION).muted(palette)),
             self.context
                 .update_available
-                .is_some()
-                .then_some(Span::from("  new version ").dark_gray().dim()),
-            self.context.update_available.map(|v| Span::from(v).dark_gray()),
+                .map(|v| Span::from(format!(" ({} available)", v)).muted(palette)),
         ]
         .into_iter()
         .flatten()
         .collect();
 
         let db_indicator = match self.context.db_load_state {
-            DbLoadState::Failed => Span::from("DB_FAIL").red(),
-            DbLoadState::Loaded => Span::from("DB")
-                .fg(if self.context.db_indicator {
-                    Color::Red
+            DbLoadState::Failed => Span::from("DB_FAIL").error(palette),
+            DbLoadState::Loaded => {
+                let span = if self.context.db_indicator {
+                    Span::from("DB").error(palette)
                 } else {
-                    Color::DarkGray
-                })
-                .add_modifier(if self.context.db_indicator {
+                    Span::from("DB").muted(palette)
+                };
+
+                span.add_modifier(if self.context.db_indicator {
                     Modifier::empty()
                 } else {
                     Modifier::DIM
-                }),
+                })
+            }
             _ => Span::from(""),
         };
 
-        let tr_indicator = Span::from("TR")
-            .fg(match self.context.traceroute_indicator {
-                TracerouteIndicatorState::Off => Color::DarkGray,
-                TracerouteIndicatorState::Running => Color::Yellow,
-                TracerouteIndicatorState::Success => Color::Green,
-                TracerouteIndicatorState::Error => Color::Red,
-            })
-            .add_modifier(if self.context.traceroute_indicator == TracerouteIndicatorState::Off {
-                Modifier::DIM
-            } else {
-                Modifier::empty()
-            });
+        let tr_indicator = match self.context.traceroute_indicator {
+            TracerouteIndicatorState::Off => Span::from("TR").muted(palette),
+            TracerouteIndicatorState::Running => Span::from("TR").warning(palette),
+            TracerouteIndicatorState::Success => Span::from("TR").success(palette),
+            TracerouteIndicatorState::Error => Span::from("TR").error(palette),
+        }
+        .add_modifier(if self.context.traceroute_indicator == TracerouteIndicatorState::Off {
+            Modifier::DIM
+        } else {
+            Modifier::empty()
+        });
 
-        let rx_indicator = Span::from("RX")
-            .fg(if self.context.rx_indicator {
-                Color::Green
-            } else {
-                Color::DarkGray
-            })
-            .add_modifier(if self.context.rx_indicator {
-                Modifier::empty()
-            } else {
-                Modifier::DIM
-            });
+        let rx_indicator = if self.context.rx_indicator {
+            Span::from("RX").success(palette)
+        } else {
+            Span::from("RX").muted(palette)
+        }
+        .add_modifier(if self.context.rx_indicator {
+            Modifier::empty()
+        } else {
+            Modifier::DIM
+        });
 
         let right_spans = match self.context.connection_state {
             ConnectionState::NotConnected => {
-                vec![Span::from("not connected").dark_gray()]
+                vec![Span::from("not connected").muted(palette)]
             }
             ConnectionState::ProblemDetected { .. } => {
                 vec![
@@ -135,25 +135,25 @@ impl Widget for HeaderWidget<'_> {
                             .map(|b| b.as_secs().to_string())
                             .unwrap_or("?".to_owned())
                     ))
-                    .red(),
+                    .error(palette),
                 ]
             }
             ConnectionState::Connecting => {
-                vec![Span::from("connecting...").yellow()]
+                vec![Span::from("connecting...").warning(palette)]
             }
             ConnectionState::LoadingDbData => {
-                vec![Span::from("loading DB...").yellow()]
+                vec![Span::from("loading DB...").warning(palette)]
             }
             ConnectionState::LoadingNodeConfig => {
                 vec![
-                    Span::from("loading nodes ").yellow(),
-                    Span::from(self.context.nodes_loader_current.to_string()).yellow(),
-                    Span::from("/").yellow().dim(),
-                    Span::from(self.context.nodes_loader_total.to_string()).yellow(),
+                    Span::from("loading nodes ").warning(palette),
+                    Span::from(self.context.nodes_loader_current.to_string()).warning(palette),
+                    Span::from("/").warning(palette).dim(),
+                    Span::from(self.context.nodes_loader_total.to_string()).warning(palette),
                     Span::from("  "),
                     db_indicator,
                     Span::from(" "),
-                    Span::from("TR").dark_gray().dim(),
+                    Span::from("TR").muted(palette).dim(),
                     Span::from(" "),
                     rx_indicator,
                 ]
@@ -161,22 +161,23 @@ impl Widget for HeaderWidget<'_> {
             ConnectionState::Connected => [
                 if let Some(battery_level) = self.context.battery_level {
                     if battery_level > 100 {
-                        Some(Span::from("ϟ PWR").dark_gray())
+                        Some(Span::from("ϟ PWR").muted(palette))
                     } else {
-                        let color = battery_level.battery_level_to_color();
-
-                        Some(Span::from(format!("BAT {}%", battery_level)).fg(color))
+                        Some(
+                            Span::from(format!("BAT {}%", battery_level))
+                                .style(battery_level.battery_level_to_style(palette)),
+                        )
                     }
                 } else {
                     None
                 },
                 self.context.battery_level.is_some().then_some(Span::from("  ")),
-                self.context.my_node.map(|node| short_name_to_span(node, true)),
+                self.context.my_node.map(|node| short_name_to_span(node, true, palette)),
                 self.context.my_node.is_some().then_some(Span::from("  ")),
-                Some(Span::from("online ").dark_gray()),
-                Some(Span::from(self.context.online_nodes.to_string()).green()),
-                Some(Span::from("/").dark_gray().dim()),
-                Some(Span::from(self.context.nodes_count.to_string()).dark_gray()),
+                Some(Span::from("online ").muted(palette)),
+                Some(Span::from(self.context.online_nodes.to_string()).success(palette)),
+                Some(Span::from("/").muted(palette).dim()),
+                Some(Span::from(self.context.nodes_count.to_string()).muted(palette)),
                 Some(Span::from("  ")),
                 Some(db_indicator),
                 Some(Span::from(" ")),

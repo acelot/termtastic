@@ -1,9 +1,13 @@
+use crate::ui::helpers::clear_area;
+use crate::ui::theme::ThemedStatefulWidget;
+use crate::ui::theme::{Palette, ThemedStylize};
+
 use std::marker::PhantomData;
 
 use crossterm::event::Event;
 use ratatui::{
     prelude::*,
-    widgets::{Block, BorderType, Clear, Padding, StatefulWidget, Widget},
+    widgets::{Block, BorderType, Padding, Widget},
 };
 use ratatui_textarea::TextArea;
 
@@ -88,23 +92,23 @@ impl<'a> PopupInputWidget<'a> {
     }
 }
 
-impl<'a> StatefulWidget for PopupInputWidget<'a> {
+impl<'a> ThemedStatefulWidget for PopupInputWidget<'a> {
     type State = PopupInputState<'a>;
 
-    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State) {
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut Self::State, palette: &Palette) {
         let popup_area = area.centered(Constraint::Length(self.width), Constraint::Length(4));
 
         let v = Layout::vertical([Constraint::Length(3), Constraint::Length(1)]).split(popup_area);
 
-        let color = if state.error.is_some() {
-            Color::Red
+        let style = if state.error.is_some() {
+            Style::new().error(palette)
         } else {
-            Color::Reset
+            Style::new().foreground(palette)
         };
 
         let mut textarea_block = Block::bordered()
             .border_type(BorderType::Thick)
-            .border_style(Style::new().fg(color))
+            .border_style(style)
             .padding(Padding::symmetric(1, 0));
 
         if let Some(title) = state.title {
@@ -113,15 +117,15 @@ impl<'a> StatefulWidget for PopupInputWidget<'a> {
 
         let textarea_block_area = textarea_block.inner(v[0]);
 
-        Clear.render(popup_area.outer(Margin::new(1, 0)), buf);
+        clear_area(popup_area.outer(Margin::new(1, 0)), buf, palette);
         textarea_block.render(v[0], buf);
 
-        state.textarea.set_style(Style::new().fg(color));
+        state.textarea.set_style(style);
         state.textarea.set_cursor_line_style(Style::default());
         state.textarea.render(textarea_block_area, buf);
 
         if let Some(text) = &state.error {
-            Line::from(Span::from(text).red()).render(v[1], buf);
+            Line::from(Span::from(text).error(palette)).render(v[1], buf);
         }
     }
 }

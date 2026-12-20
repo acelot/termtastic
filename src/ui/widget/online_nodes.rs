@@ -1,3 +1,5 @@
+use crate::ui::theme::{Palette, ThemedStylize, ThemedWidget};
+
 use ratatui::{
     prelude::*,
     widgets::{Block, BorderType, Borders, Padding},
@@ -15,15 +17,12 @@ impl OnlineNodesWidget {
     }
 }
 
-impl Widget for OnlineNodesWidget {
-    fn render(self, area: Rect, buf: &mut Buffer)
-    where
-        Self: Sized,
-    {
+impl ThemedWidget for OnlineNodesWidget {
+    fn render(self, area: Rect, buf: &mut Buffer, palette: &Palette) {
         let block = Block::new()
             .borders(Borders::all())
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().dark_gray())
+            .border_style(Style::new().muted(palette))
             .padding(Padding::symmetric(1, 0))
             .title_top(" online nodes ");
 
@@ -58,7 +57,7 @@ impl Widget for OnlineNodesWidget {
         num_widget.render(v1_h[1], buf);
 
         Line::from(vec![
-            Span::from("total: ").dark_gray(),
+            Span::from("total: ").muted(palette),
             Span::from(self.data.total.to_string()),
         ])
         .right_aligned()
