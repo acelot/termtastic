@@ -300,13 +300,21 @@ impl ConnectionService {
     }
 
     fn check_connection(&self) {
-        let state = self.state_rx.borrow();
+        let (has_active_device, connection_state, connection_attempt) = {
+            let state = self.state_rx.borrow();
 
-        match (&state.active_device.is_some(), &state.connection_state) {
+            (
+                state.active_device.is_some(),
+                state.connection_state.clone(),
+                state.connection_attempt,
+            )
+        };
+
+        match (has_active_device, &connection_state) {
             (true, ConnectionState::ProblemDetected { since, .. }) => {
                 let backoff_duration = Duration::from_millis(
                     RECONNECTION_BACKOFF_BASE_MILLIS
-                        .saturating_mul(2_u64.saturating_pow(state.connection_attempt))
+                        .saturating_mul(2_u64.saturating_pow(connection_attempt))
                         .min(RECONNECTION_BACKOFF_MAX_MILLIS),
                 );
 

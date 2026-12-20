@@ -89,8 +89,11 @@ impl ConfigService {
                     return;
                 }
 
-                let state = self.state_rx.borrow();
-                let app_config: AppConfig = (&*state).into();
+                let app_config: AppConfig = {
+                    let state = self.state_rx.borrow();
+                    (&*state).into()
+                };
+
                 let app_config_hash = calculate_hash(&app_config);
 
                 if app_config_hash != self.app_config_last_hash {

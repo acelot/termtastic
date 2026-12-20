@@ -373,9 +373,10 @@ impl PersistenceService {
 
                 let repository_clone = repository.clone();
                 let state_action_tx = self.state_action_tx.clone();
-                let state = self.state_rx.borrow();
 
-                let Some(oldest_message_id) = state
+                let Some(oldest_message_id) = self
+                    .state_rx
+                    .borrow()
                     .chats
                     .get(&chat)
                     .as_ref()

@@ -68,27 +68,26 @@ impl NodesService {
     }
 
     fn handle_ui_event(&self, event: Result<UiAction, broadcast::error::RecvError>) {
-        let state = &self.state_rx.borrow();
-
         match event {
             Ok(app_event) => match app_event {
                 UiAction::DirectChat { node_key } => {
                     let _ = self.state_action_tx.send(StateAction::DirectChatStart { node_key });
                 }
                 UiAction::NodesSortByPrev => {
-                    let _ = self
-                        .state_action_tx
-                        .send(StateAction::NodesSortBySet(state.nodes_sort_by.prev()));
+                    let sort_by = self.state_rx.borrow().nodes_sort_by.prev();
+
+                    let _ = self.state_action_tx.send(StateAction::NodesSortBySet(sort_by));
                 }
                 UiAction::NodesSortByNext => {
-                    let _ = self
-                        .state_action_tx
-                        .send(StateAction::NodesSortBySet(state.nodes_sort_by.next()));
+                    let sort_by = self.state_rx.borrow().nodes_sort_by.next();
+
+                    let _ = self.state_action_tx.send(StateAction::NodesSortBySet(sort_by));
                 }
                 UiAction::NodesFilterChange { query } => {
                     let _ = self.state_action_tx.send(StateAction::NodesFilterSet { query });
                 }
                 UiAction::NodeInfoBroadcast => {
+                    let state = self.state_rx.borrow();
                     let my_node = state.get_my_node().expect("should be Some");
 
                     let user = match my_node.try_into() {
@@ -117,7 +116,7 @@ impl NodesService {
                     let _ = self.state_action_tx.send(StateAction::NodeInfoKeyUnset);
                 }
                 UiAction::NodeDelete { node_key } => {
-                    let my_node_num = state.my_node_key.expect("should be Some");
+                    let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
 
                     let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::DeleteNode {
                         node_num: node_key,
@@ -125,6 +124,7 @@ impl NodesService {
                     });
                 }
                 UiAction::NodeToggleFavorite { node_key } => {
+                    let state = self.state_rx.borrow();
                     let my_node_num = state.my_node_key.expect("should be Some");
 
                     if let Some(node) = state.nodes.get(&node_key) {
@@ -142,6 +142,7 @@ impl NodesService {
                     }
                 }
                 UiAction::NodeToggleIgnored { node_key } => {
+                    let state = self.state_rx.borrow();
                     let my_node_num = state.my_node_key.expect("should be Some");
 
                     if let Some(node) = state.nodes.get(&node_key) {
@@ -159,7 +160,7 @@ impl NodesService {
                     }
                 }
                 UiAction::NodeToggleMuted { node_key } => {
-                    let my_node_num = state.my_node_key.expect("should be Some");
+                    let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
 
                     let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::ToggleMutedNode {
                         node_num: node_key,
@@ -167,7 +168,7 @@ impl NodesService {
                     });
                 }
                 UiAction::RequestNodeInfo { node_key } => {
-                    let my_node_num = state.my_node_key.expect("should be Some");
+                    let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
 
                     let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::RequestNodeInfo {
                         node_num: node_key,
@@ -175,7 +176,7 @@ impl NodesService {
                     });
                 }
                 UiAction::RequestPosition { node_key } => {
-                    let my_node_num = state.my_node_key.expect("should be Some");
+                    let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
 
                     let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::RequestPosition {
                         node_num: node_key,
@@ -183,7 +184,7 @@ impl NodesService {
                     });
                 }
                 UiAction::RequestTelemetry { node_key } => {
-                    let my_node_num = state.my_node_key.expect("should be Some");
+                    let my_node_num = self.state_rx.borrow().my_node_key.expect("should be Some");
 
                     let _ = self.meshtastic_command_tx.send(CommandToMeshtastic::RequestTelemetry {
                         node_num: node_key,

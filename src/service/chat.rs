@@ -62,8 +62,6 @@ impl ChatService {
     }
 
     fn handle_ui_event(&mut self, event: Result<UiAction, broadcast::error::RecvError>) {
-        let state = self.state_rx.borrow();
-
         match event {
             Ok(app_event) => match app_event {
                 UiAction::ChatSelect(chat) => {
@@ -89,66 +87,90 @@ impl ChatService {
                     self.last_chat_top_t = Instant::now();
                 }
                 UiAction::ChatLoadPreviousMessages => {
-                    if let Some(active_chat) = state.active_chat.as_ref().cloned() {
+                    let active_chat = self.state_rx.borrow().active_chat;
+
+                    if let Some(active_chat) = active_chat {
                         let _ = self
                             .state_action_tx
                             .send(StateAction::PreviousMessagesLoadPending(active_chat));
                     }
                 }
-                UiAction::ChatSubmitMessage { text, reply_id } => match state.active_chat {
-                    Some(Chat::Channel(channel_id)) => {
-                        let _ = self
-                            .meshtastic_command_tx
-                            .send(CommandToMeshtastic::SendBroadcastTextMessage {
-                                my_node_num: state.my_node_key.expect_or_log("my node key should exists"),
-                                channel_id,
-                                reply_packet_id: reply_id
-                                    .and_then(|id| state.messages.get(&id))
-                                    .map(|msg| msg.packet_id),
-                                text: TextMessage::Text(text),
-                            });
+                UiAction::ChatSubmitMessage { text, reply_id } => {
+                    let (active_chat, my_node_num, reply_packet_id) = {
+                        let state = self.state_rx.borrow();
+
+                        let Some(active_chat) = state.active_chat else {
+                            return;
+                        };
+
+                        (
+                            active_chat,
+                            state.my_node_key.expect_or_log("my node key should exists"),
+                            reply_id.and_then(|id| state.messages.get(&id)).map(|msg| msg.packet_id),
+                        )
+                    };
+
+                    match active_chat {
+                        Chat::Channel(channel_id) => {
+                            let _ = self
+                                .meshtastic_command_tx
+                                .send(CommandToMeshtastic::SendBroadcastTextMessage {
+                                    my_node_num,
+                                    channel_id,
+                                    reply_packet_id,
+                                    text: TextMessage::Text(text),
+                                });
+                        }
+                        Chat::Direct(node_num) => {
+                            let _ = self
+                                .meshtastic_command_tx
+                                .send(CommandToMeshtastic::SendDirectTextMessage {
+                                    my_node_num,
+                                    node_num,
+                                    reply_packet_id,
+                                    text: TextMessage::Text(text),
+                                });
+                        }
                     }
-                    Some(Chat::Direct(node_num)) => {
-                        let _ = self
-                            .meshtastic_command_tx
-                            .send(CommandToMeshtastic::SendDirectTextMessage {
-                                my_node_num: state.my_node_key.expect_or_log("my node key should exists"),
-                                node_num,
-                                reply_packet_id: reply_id
-                                    .and_then(|id| state.messages.get(&id))
-                                    .map(|msg| msg.packet_id),
-                                text: TextMessage::Text(text),
-                            });
+                }
+                UiAction::ChatSubmitReaction { emoji, reply_id } => {
+                    let (active_chat, my_node_num, reply_packet_id) = {
+                        let state = self.state_rx.borrow();
+
+                        let Some(active_chat) = state.active_chat else {
+                            return;
+                        };
+
+                        (
+                            active_chat,
+                            state.my_node_key.expect_or_log("my node key should exists"),
+                            reply_id.and_then(|id| state.messages.get(&id)).map(|msg| msg.packet_id),
+                        )
+                    };
+
+                    match active_chat {
+                        Chat::Channel(channel_id) => {
+                            let _ = self
+                                .meshtastic_command_tx
+                                .send(CommandToMeshtastic::SendBroadcastTextMessage {
+                                    my_node_num,
+                                    channel_id,
+                                    reply_packet_id,
+                                    text: TextMessage::Emoji(emoji),
+                                });
+                        }
+                        Chat::Direct(node_num) => {
+                            let _ = self
+                                .meshtastic_command_tx
+                                .send(CommandToMeshtastic::SendDirectTextMessage {
+                                    my_node_num,
+                                    node_num,
+                                    reply_packet_id,
+                                    text: TextMessage::Emoji(emoji),
+                                });
+                        }
                     }
-                    _ => {}
-                },
-                UiAction::ChatSubmitReaction { emoji, reply_id } => match state.active_chat {
-                    Some(Chat::Channel(channel_id)) => {
-                        let _ = self
-                            .meshtastic_command_tx
-                            .send(CommandToMeshtastic::SendBroadcastTextMessage {
-                                my_node_num: state.my_node_key.expect_or_log("my node key should exists"),
-                                channel_id,
-                                reply_packet_id: reply_id
-                                    .and_then(|id| state.messages.get(&id))
-                                    .map(|msg| msg.packet_id),
-                                text: TextMessage::Emoji(emoji),
-                            });
-                    }
-                    Some(Chat::Direct(node_num)) => {
-                        let _ = self
-                            .meshtastic_command_tx
-                            .send(CommandToMeshtastic::SendDirectTextMessage {
-                                my_node_num: state.my_node_key.expect_or_log("my node key should exists"),
-                                node_num,
-                                reply_packet_id: reply_id
-                                    .and_then(|id| state.messages.get(&id))
-                                    .map(|msg| msg.packet_id),
-                                text: TextMessage::Emoji(emoji),
-                            });
-                    }
-                    _ => {}
-                },
+                }
                 UiAction::ChatSelectMessage(chat, message_id) => {
                     let _ = self
                         .state_action_tx
