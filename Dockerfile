@@ -17,7 +17,7 @@ ENV GIT_REF_TYPE=tag \
 ENV CFLAGS_aarch64_unknown_linux_musl="-mno-outline-atomics" \
     CXXFLAGS_aarch64_unknown_linux_musl="-mno-outline-atomics"
 
-COPY Cargo.toml Cargo.lock build.rs LICENSE ./
+COPY Cargo.toml Cargo.lock build.rs themes.css LICENSE ./
 COPY src ./src
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
