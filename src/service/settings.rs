@@ -62,14 +62,15 @@ impl SettingsService {
     }
 
     fn handle_stored_action(&self, event: Result<StateAction, broadcast::error::RecvError>) {
-        let state = self.state_rx.borrow();
+        let (settings_form_state, my_node_key) = {
+            let state = self.state_rx.borrow();
+
+            (state.settings_form_state.clone(), state.my_node_key)
+        };
 
         match event {
             Ok(StateAction::AppUiConfigSet(_))
-                if matches!(
-                    state.settings_form_state,
-                    SettingsFormState::Saving { id: FormId::AppUi }
-                ) =>
+                if matches!(settings_form_state, SettingsFormState::Saving { id: FormId::AppUi }) =>
             {
                 let _ = self
                     .state_action_tx
@@ -79,7 +80,7 @@ impl SettingsService {
             }
             Ok(StateAction::AppGeneralConfigSet(_))
                 if matches!(
-                    state.settings_form_state,
+                    settings_form_state,
                     SettingsFormState::Saving { id: FormId::AppGeneral }
                 ) =>
             {
@@ -91,7 +92,7 @@ impl SettingsService {
             }
             Ok(StateAction::NodeOwnerSet(_))
                 if matches!(
-                    state.settings_form_state,
+                    settings_form_state,
                     SettingsFormState::Saving { id: FormId::DeviceUser }
                 ) =>
             {
@@ -99,7 +100,7 @@ impl SettingsService {
             }
             Ok(StateAction::DeviceCannedMessagesSet { .. })
                 if matches!(
-                    state.settings_form_state,
+                    settings_form_state,
                     SettingsFormState::Saving {
                         id: FormId::ModuleCannedMessage
                     }
@@ -108,9 +109,9 @@ impl SettingsService {
                 self.start_config_loading(FormId::ModuleCannedMessage);
             }
             Ok(StateAction::NodeLastPositionSet(position))
-                if Some(position.node_key) == state.my_node_key
+                if Some(position.node_key) == my_node_key
                     && matches!(
-                        state.settings_form_state,
+                        settings_form_state,
                         SettingsFormState::Loaded {
                             id: FormId::DevicePosition,
                             ..
