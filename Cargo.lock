@@ -3925,6 +3925,7 @@ dependencies = [
  "meshtastic",
  "nameof",
  "ordermap",
+ "palette",
  "paste",
  "rand 0.10.4",
  "ratatui",

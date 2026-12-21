@@ -47,10 +47,9 @@ impl Packets {
             self.selected_id = state.mesh_packets_log.back().map(|r| r.id);
         }
 
-        self.list_state.selected = match (self.selected_id, state.mesh_packets_log.front()) {
-            (Some(id), Some(front)) => Some(id.saturating_sub(front.id) as usize),
-            _ => None,
-        };
+        self.list_state.selected = self
+            .selected_id
+            .and_then(|id| state.mesh_packets_log.iter().position(|r| r.id == id));
     }
 }
 
@@ -138,8 +137,12 @@ impl Screen for Packets {
             .handle_navigation_events(event, Some(state.mesh_packets_log.len()))
         {
             if let Some(index) = self.list_state.selected {
-                self.selected_id = Some(state.mesh_packets_log[index].id);
-                self.follow = index == state.mesh_packets_log.len() - 1;
+                if let Some(record) = state.mesh_packets_log.get(index) {
+                    self.selected_id = Some(record.id);
+                    self.follow = index == state.mesh_packets_log.len() - 1;
+                } else {
+                    self.sync_selection(state);
+                }
             }
 
             return UiAction::Consumed;

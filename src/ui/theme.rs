@@ -1,3 +1,4 @@
+use palette::{Srgb, color_difference::Wcag21RelativeContrast};
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
@@ -41,40 +42,62 @@ impl Palette {
     }
 }
 
-const fn contrast_fg(bg: Color, palette_bg: Color, palette_fg: Color) -> Color {
-    let bg_luminance = luminance(bg);
-    let bg_diff = luminance(palette_bg).abs_diff(bg_luminance);
-    let fg_diff = luminance(palette_fg).abs_diff(bg_luminance);
+const MIN_BADGE_CONTRAST: f32 = 4.5;
 
-    if fg_diff > bg_diff {
-        palette_fg
-    } else {
-        palette_bg
+fn contrast_fg(bg: Color, palette_bg: Color, palette_fg: Color) -> Color {
+    let mut best_palette = None;
+
+    for candidate in [palette_fg, palette_bg] {
+        if let Some(ratio) = contrast_ratio(candidate, bg)
+            && best_palette.is_none_or(|(_, best_ratio)| ratio > best_ratio)
+        {
+            best_palette = Some((candidate, ratio));
+        }
+    }
+
+    if let Some((candidate, ratio)) = best_palette
+        && ratio >= MIN_BADGE_CONTRAST
+    {
+        return candidate;
+    }
+
+    match (contrast_ratio(Color::Black, bg), contrast_ratio(Color::White, bg)) {
+        (Some(black), Some(white)) if black >= white => Color::Black,
+        (Some(_), Some(_)) => Color::White,
+        _ => palette_fg,
     }
 }
 
-const fn luminance(color: Color) -> u32 {
-    match color {
-        Color::Rgb(r, g, b) => 299 * r as u32 + 587 * g as u32 + 114 * b as u32,
-        Color::Reset => 128_000,
-        Color::Black => 0,
-        Color::Red => 299 * 255,
-        Color::Green => 587 * 255,
-        Color::Yellow => 886 * 255,
-        Color::Blue => 114 * 255,
-        Color::Magenta => 413 * 255,
-        Color::Cyan => 701 * 255,
-        Color::Gray => 128_000,
-        Color::DarkGray => 64_000,
-        Color::LightRed => 299 * 255 + 587 * 128 + 114 * 128,
-        Color::LightGreen => 299 * 128 + 587 * 255 + 114 * 128,
-        Color::LightYellow => 299 * 255 + 587 * 255 + 114 * 128,
-        Color::LightBlue => 299 * 128 + 587 * 128 + 114 * 255,
-        Color::LightMagenta => 299 * 255 + 587 * 128 + 114 * 255,
-        Color::LightCyan => 299 * 128 + 587 * 255 + 114 * 255,
-        Color::White => 255_000,
-        _ => 0,
-    }
+fn contrast_ratio(a: Color, b: Color) -> Option<f32> {
+    let (ar, ag, ab) = color_to_rgb(a)?;
+    let (br, bg, bb) = color_to_rgb(b)?;
+    let a = Srgb::<u8>::new(ar, ag, ab).into_format::<f32>();
+    let b = Srgb::<u8>::new(br, bg, bb).into_format::<f32>();
+
+    Some(a.relative_contrast(b))
+}
+
+const fn color_to_rgb(color: Color) -> Option<(u8, u8, u8)> {
+    Some(match color {
+        Color::Rgb(r, g, b) => (r, g, b),
+        Color::Black => (0, 0, 0),
+        Color::Red => (255, 0, 0),
+        Color::Green => (0, 255, 0),
+        Color::Yellow => (255, 255, 0),
+        Color::Blue => (0, 0, 255),
+        Color::Magenta => (255, 0, 255),
+        Color::Cyan => (0, 255, 255),
+        Color::Gray => (128, 128, 128),
+        Color::DarkGray => (64, 64, 64),
+        Color::LightRed => (255, 128, 128),
+        Color::LightGreen => (128, 255, 128),
+        Color::LightYellow => (255, 255, 128),
+        Color::LightBlue => (128, 128, 255),
+        Color::LightMagenta => (255, 128, 255),
+        Color::LightCyan => (128, 255, 255),
+        Color::White => (255, 255, 255),
+        _ => return None,
+    })
 }
 
 impl Theme {

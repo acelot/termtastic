@@ -26,10 +26,9 @@ impl Logs {
             self.selected_id = state.logs.back().map(|r| r.id);
         }
 
-        self.list_state.selected = match (self.selected_id, state.logs.front()) {
-            (Some(id), Some(front)) => Some(id.saturating_sub(front.id) as usize),
-            _ => None,
-        };
+        self.list_state.selected = self
+            .selected_id
+            .and_then(|id| state.logs.iter().position(|r| r.id == id));
     }
 }
 
@@ -105,8 +104,12 @@ impl Screen for Logs {
 
         if self.list_state.handle_navigation_events(event, Some(state.logs.len())) {
             if let Some(index) = self.list_state.selected {
-                self.selected_id = Some(state.logs[index].id);
-                self.follow = index == state.logs.len() - 1;
+                if let Some(record) = state.logs.get(index) {
+                    self.selected_id = Some(record.id);
+                    self.follow = index == state.logs.len() - 1;
+                } else {
+                    self.sync_selection(state);
+                }
             }
 
             return UiAction::Consumed;
