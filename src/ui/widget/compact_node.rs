@@ -75,16 +75,16 @@ impl<'a> ThemedWidget for CompactNodeWidget<'a> {
             ]
             .into_iter()
             .flatten()
-            .chain(node_labels(self.node))
+            .chain(node_labels(self.node, palette))
             .collect::<Vec<Span<'_>>>(),
         )
         .render(node_name_area, buf);
 
         Line::from(vec![Span::from(self.node.hw_model()).accent(palette)]).render(hw_area, buf);
-        Line::from(vec![Span::from(self.node.role()).dim()]).render(role_area, buf);
+        Line::from(vec![Span::from(self.node.role()).muted(palette)]).render(role_area, buf);
         Line::from(hops_to_spans(self.node, self.is_my_node, palette)).render(hops_area, buf);
 
-        Line::from(vec![Span::from(self.node.id()).dim()]).render(node_id_area, buf);
+        Line::from(vec![Span::from(self.node.id()).muted(palette)]).render(node_id_area, buf);
 
         Line::from(last_heard_to_spans(self.node, self.is_my_node, palette))
             .right_aligned()

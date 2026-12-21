@@ -167,12 +167,7 @@ impl Screen for Logs {
 
             let list = ListView::new(list_builder, state.logs.len())
                 .scrollbar(default_scrollbar(&palette))
-                .infinite_scrolling(false)
-                .add_modifier(if self.popup_record.is_some() {
-                    Modifier::DIM
-                } else {
-                    Modifier::empty()
-                });
+                .infinite_scrolling(false);
 
             list.render(v[0], frame.buffer_mut(), &mut self.list_state);
         } else {

@@ -386,18 +386,21 @@ pub fn humanize_time_delta<'a>(delta: SignedDuration, palette: &Palette) -> Vec<
     if delta.as_mins() < 60 {
         return vec![
             Span::from(format!("{}m", delta.as_mins())).warning(palette),
-            Span::from(" ago").dim(),
+            Span::from(" ago").muted(palette),
         ];
     }
 
     if delta.as_hours() < 48 {
-        return vec![Span::from(format!("{}h", delta.as_hours())), Span::from(" ago").dim()];
+        return vec![
+            Span::from(format!("{}h", delta.as_hours())),
+            Span::from(" ago").muted(palette),
+        ];
     }
 
     if delta.as_hours() / 24 < 7 {
         return vec![
-            Span::from(format!("{}d", delta.as_hours() / 24)).dim(),
-            Span::from(" ago").dim(),
+            Span::from(format!("{}d", delta.as_hours() / 24)).muted(palette),
+            Span::from(" ago").muted(palette),
         ];
     }
 
@@ -442,20 +445,20 @@ pub fn hops_to_spans<'a>(provider: &impl HopsSnrRssiAware, my: bool, palette: &P
         }
         (Some(0), Some(rssi)) => vec![
             Span::from(format!("{:.2}dB", provider.snr())).style(provider.snr().snr_to_style(palette)),
-            Span::from("/").dim(),
+            Span::from("/").muted(palette),
             Span::from(format!("{}dbm", rssi)).style(rssi.rssi_to_style(palette)),
         ],
         (Some(h), _) => (1..=7)
             .map(|i| match (h, i <= h) {
                 (1..=3, true) => Span::from("❱").success(palette),
-                (1..=3, false) => Span::from("❱").success(palette).dim(),
+                (1..=3, false) => Span::from("❱").muted(palette),
                 (4..=5, true) => Span::from("❱").warning(palette),
-                (4..=5, false) => Span::from("❱").warning(palette).dim(),
+                (4..=5, false) => Span::from("❱").muted(palette),
                 (6..=7, true) => Span::from("❱").error(palette),
-                (6..=7, false) => Span::from("❱").error(palette).dim(),
+                (6..=7, false) => Span::from("❱").muted(palette),
                 _ => unreachable!(),
             })
-            .chain([Span::from(" "), Span::from(h.to_string()).dim()])
+            .chain([Span::from(" "), Span::from(h.to_string()).muted(palette)])
             .collect(),
         _ => vec![Span::from("unknown").muted(palette)],
     }
@@ -493,11 +496,11 @@ pub fn short_name_to_span_compact<'a>(node: &'a Node, my: bool, palette: &Palett
     }
 }
 
-pub fn node_labels(node: &Node) -> Vec<Span<'_>> {
+pub fn node_labels<'a>(node: &'a Node, palette: &Palette) -> Vec<Span<'a>> {
     [
         node.is_favorite.then_some(Span::from(" ⭐")),
-        node.is_ignored.then_some(Span::from(" IGN").dim()),
-        node.is_muted.then_some(Span::from(" MUT").dim()),
+        node.is_ignored.then_some(Span::from(" IGN").muted(palette)),
+        node.is_muted.then_some(Span::from(" MUT").muted(palette)),
     ]
     .into_iter()
     .flatten()
@@ -508,7 +511,7 @@ pub fn last_heard_to_spans<'a>(node: &'a Node, my: bool, palette: &Palette) -> V
     match node.last_heard {
         Some(_) if my => vec![Span::from("now").primary(palette)],
         Some(dt) => humanize_time_delta(Timestamp::now().duration_since(dt), palette),
-        None => vec![Span::from("?").dim()],
+        None => vec![Span::from("?").muted(palette)],
     }
 }
 
@@ -524,7 +527,7 @@ pub fn delivery_state_to_span<'a>(state: Option<&DeliveryState>, palette: &Palet
     }
 }
 
-pub fn reactions_to_line<'a>(reactions: &Vec<&'a Message>) -> Line<'a> {
+pub fn reactions_to_line<'a>(reactions: &Vec<&'a Message>, palette: &Palette) -> Line<'a> {
     let summary: OrderMap<&str, usize> =
         reactions
             .iter()
@@ -543,7 +546,7 @@ pub fn reactions_to_line<'a>(reactions: &Vec<&'a Message>) -> Line<'a> {
         }
 
         if count > 1 {
-            spans.push(Span::raw(superscript_number(count)).dim());
+            spans.push(Span::raw(superscript_number(count)).muted(palette));
         }
 
         spans.push(Span::raw(emoji));
@@ -634,15 +637,5 @@ impl ListStateExt for ListState {
         }
 
         false
-    }
-}
-
-pub fn dim_area(area: &mut Rect, buf: &mut Buffer) {
-    for y in area.top()..area.bottom() {
-        for x in area.left()..area.right() {
-            if let Some(cell) = buf.cell_mut((x, y)) {
-                cell.modifier.insert(Modifier::DIM);
-            }
-        }
     }
 }

@@ -193,8 +193,6 @@ impl Screen for Packets {
         let palette = state.theme().palette();
         self.sync_selection(state);
 
-        let is_any_popup_visible = self.popup_record.is_some() || state.nodeinfo_key.is_some();
-
         let [header_area, list_area, _] =
             Layout::vertical([Constraint::Length(1), Constraint::Fill(1), Constraint::Length(1)]).areas(area);
 
@@ -258,12 +256,7 @@ impl Screen for Packets {
 
             let list = ListView::new(list_builder, state.mesh_packets_log.len())
                 .scrollbar(default_scrollbar(&palette))
-                .infinite_scrolling(false)
-                .add_modifier(if is_any_popup_visible {
-                    Modifier::DIM
-                } else {
-                    Modifier::empty()
-                });
+                .infinite_scrolling(false);
 
             list.render(list_area, frame.buffer_mut(), &mut self.list_state);
         } else {
@@ -399,7 +392,7 @@ impl ThemedWidget for MeshPacketLogRecordWidget<'_> {
 
         let (transport, transport_style) = match self.record.mesh_packet.packet.transport_mechanism() {
             TransportMechanism::TransportApi => ("API", None),
-            TransportMechanism::TransportInternal => ("INT", Some(Style::new().dim())),
+            TransportMechanism::TransportInternal => ("INT", Some(Style::new().muted(palette))),
             TransportMechanism::TransportLora => ("LORA", None),
             TransportMechanism::TransportLoraAlt1 => ("LORA1", None),
             TransportMechanism::TransportLoraAlt2 => ("LORA2", None),
@@ -420,7 +413,7 @@ impl ThemedWidget for MeshPacketLogRecordWidget<'_> {
         if let Some(from_node) = self.from {
             short_name_to_span(from_node, Some(from_node.key) == self.my_node_key, palette).render(from_area, buf);
         } else {
-            Span::from("UNKNOWN").dim().render(from_area, buf);
+            Span::from("UNKNOWN").muted(palette).render(from_area, buf);
         }
 
         if let Some(to_node) = self.to {
@@ -453,19 +446,19 @@ impl ThemedWidget for MeshPacketLogRecordWidget<'_> {
                 Span::from("ENCRYPTED").warning(palette).render(port_area, buf);
 
                 Span::from(bytes_to_spaced_hex(data.as_slice()))
-                    .dim()
+                    .muted(palette)
                     .render(payload_area, buf);
             }
             MeshPacketVariant::Empty => {
-                Span::from("EMPTY").dim().render(port_area, buf);
-                Span::from("<no data>").dim().render(payload_area, buf);
+                Span::from("EMPTY").muted(palette).render(port_area, buf);
+                Span::from("<no data>").muted(palette).render(payload_area, buf);
             }
         }
 
         let timestamp = timestamp_to_datetime(self.record.mesh_packet.packet.rx_time).unwrap_or_else(Timestamp::now);
 
         Line::from(to_local(timestamp).strftime("%H:%M:%S").to_string())
-            .dim()
+            .muted(palette)
             .right_aligned()
             .render(time_area, buf);
     }

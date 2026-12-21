@@ -86,7 +86,7 @@ impl ThemedWidget for TracerouteWidget<'_> {
                 .chain(if !self.item.route_towards.is_empty() {
                     hops_to_spans(&self.item.route_towards, false, palette)
                 } else {
-                    vec![Span::from("no data").muted(palette).dim()]
+                    vec![Span::from("no data").muted(palette)]
                 })
                 .collect_vec(),
         )
@@ -99,7 +99,7 @@ impl ThemedWidget for TracerouteWidget<'_> {
                 .chain(if !self.item.route_back.is_empty() {
                     hops_to_spans(&self.item.route_back, false, palette)
                 } else {
-                    vec![Span::from("no data").muted(palette).dim()]
+                    vec![Span::from("no data").muted(palette)]
                 })
                 .collect_vec(),
         )

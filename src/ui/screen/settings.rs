@@ -544,12 +544,7 @@ impl<'a> Screen for Settings<'a> {
 
         let menu = ListView::new(menu_list_builder, state.settings_menu.len())
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar(&palette))
-            .add_modifier(if state.settings_form_state != SettingsFormState::Inactive {
-                Modifier::DIM
-            } else {
-                Modifier::empty()
-            });
+            .scrollbar(default_scrollbar(&palette));
 
         menu.render(menu_block_area, frame.buffer_mut(), &mut self.settings_list_state);
 
@@ -681,11 +676,11 @@ impl ThemedWidget for SettingsItemWidget<'_> {
                     } else {
                         Span::from("  ")
                     },
-                    Span::from(*title).add_modifier(if !self.is_implemented {
-                        Modifier::DIM
+                    if self.is_implemented {
+                        Span::from(*title)
                     } else {
-                        Modifier::empty()
-                    }),
+                        Span::from(*title).muted(palette)
+                    },
                 ]);
                 let line = if self.is_selected {
                     line.border_focused(palette)

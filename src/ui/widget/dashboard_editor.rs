@@ -363,7 +363,7 @@ impl ThemedStatefulWidget for DashboardEditorWidget {
                     Line::from(" NO ROWS ").badge_muted(palette),
                     Line::from(""),
                     Line::from("press <a> to add a new one").muted(palette),
-                    Line::from("OR").muted(palette).dim(),
+                    Line::from("OR").muted(palette),
                     Line::from("press <d> to reset to default").muted(palette),
                 ])
                 .centered(),
@@ -453,7 +453,7 @@ impl ThemedWidget for DashboardEditorRowWidget<'_> {
             let is_selected_cell = self.is_selected_row && index == self.selected_cell;
 
             let border_style = match (cell.widget, is_selected_cell) {
-                (DashboardWidget::Empty, false) => Style::new().muted(palette).dim(),
+                (DashboardWidget::Empty, false) => Style::new().muted(palette),
                 (DashboardWidget::Empty, true) => Style::new().warning(palette),
                 (_, true) => Style::new().warning(palette),
                 (_, false) => Style::new().muted(palette),
@@ -469,7 +469,7 @@ impl ThemedWidget for DashboardEditorRowWidget<'_> {
             cell_block.render(cell_area, buf);
 
             let text_style = match (cell.widget, is_selected_cell) {
-                (DashboardWidget::Empty, false) => Style::new().muted(palette).dim(),
+                (DashboardWidget::Empty, false) => Style::new().muted(palette),
                 (DashboardWidget::Empty, true) => Style::new().muted(palette),
                 (_, true) => Style::new().warning(palette).bold(),
                 (_, false) => Style::new(),

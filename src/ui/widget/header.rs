@@ -84,17 +84,11 @@ impl ThemedWidget for HeaderWidget<'_> {
         let db_indicator = match self.context.db_load_state {
             DbLoadState::Failed => Span::from("DB_FAIL").error(palette),
             DbLoadState::Loaded => {
-                let span = if self.context.db_indicator {
+                if self.context.db_indicator {
                     Span::from("DB").error(palette)
                 } else {
                     Span::from("DB").muted(palette)
-                };
-
-                span.add_modifier(if self.context.db_indicator {
-                    Modifier::empty()
-                } else {
-                    Modifier::DIM
-                })
+                }
             }
             _ => Span::from(""),
         };
@@ -104,23 +98,13 @@ impl ThemedWidget for HeaderWidget<'_> {
             TracerouteIndicatorState::Running => Span::from("TR").warning(palette),
             TracerouteIndicatorState::Success => Span::from("TR").success(palette),
             TracerouteIndicatorState::Error => Span::from("TR").error(palette),
-        }
-        .add_modifier(if self.context.traceroute_indicator == TracerouteIndicatorState::Off {
-            Modifier::DIM
-        } else {
-            Modifier::empty()
-        });
+        };
 
         let rx_indicator = if self.context.rx_indicator {
             Span::from("RX").success(palette)
         } else {
             Span::from("RX").muted(palette)
-        }
-        .add_modifier(if self.context.rx_indicator {
-            Modifier::empty()
-        } else {
-            Modifier::DIM
-        });
+        };
 
         let right_spans = match self.context.connection_state {
             ConnectionState::NotConnected => {
@@ -148,12 +132,12 @@ impl ThemedWidget for HeaderWidget<'_> {
                 vec![
                     Span::from("loading nodes ").warning(palette),
                     Span::from(self.context.nodes_loader_current.to_string()).warning(palette),
-                    Span::from("/").warning(palette).dim(),
+                    Span::from("/").warning(palette),
                     Span::from(self.context.nodes_loader_total.to_string()).warning(palette),
                     Span::from("  "),
                     db_indicator,
                     Span::from(" "),
-                    Span::from("TR").muted(palette).dim(),
+                    Span::from("TR").muted(palette),
                     Span::from(" "),
                     rx_indicator,
                 ]
@@ -176,7 +160,7 @@ impl ThemedWidget for HeaderWidget<'_> {
                 self.context.my_node.is_some().then_some(Span::from("  ")),
                 Some(Span::from("online ").muted(palette)),
                 Some(Span::from(self.context.online_nodes.to_string()).success(palette)),
-                Some(Span::from("/").muted(palette).dim()),
+                Some(Span::from("/").muted(palette)),
                 Some(Span::from(self.context.nodes_count.to_string()).muted(palette)),
                 Some(Span::from("  ")),
                 Some(db_indicator),

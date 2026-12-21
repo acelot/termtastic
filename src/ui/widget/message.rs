@@ -28,8 +28,8 @@ pub struct MessageWidget<'a> {
 }
 
 impl<'a> MessageWidget<'a> {
-    pub fn new(data: MessageWidgetData<'a>) -> Self {
-        let reactions_line = reactions_to_line(&data.reactions);
+    pub fn new(data: MessageWidgetData<'a>, palette: &Palette) -> Self {
+        let reactions_line = reactions_to_line(&data.reactions, palette);
 
         Self { data, reactions_line }
     }
@@ -127,7 +127,7 @@ impl<'a> ThemedWidget for MessageWidget<'a> {
                     self.data.node.long_name().to_span().bold(),
                 ]
                 .into_iter()
-                .chain(node_labels(self.data.node))
+                .chain(node_labels(self.data.node, palette))
                 .collect_vec(),
             )
             .render(v0_h[0], buf);
@@ -151,22 +151,10 @@ impl<'a> ThemedWidget for MessageWidget<'a> {
         if is_overheight {
             Line::from(
                 [
-                    Some(
-                        Span::from("(trimmed)")
-                            .error(palette)
-                            .add_modifier(if self.data.is_selected {
-                                Modifier::empty()
-                            } else {
-                                Modifier::DIM
-                            }),
-                    ),
-                    self.data
-                        .is_selected
-                        .then_some(Span::from(" press ").muted(palette).dim()),
-                    self.data.is_selected.then_some(Span::from("<enter>").dim()),
-                    self.data
-                        .is_selected
-                        .then_some(Span::from(" to expand").muted(palette).dim()),
+                    Some(Span::from("(trimmed)").error(palette)),
+                    self.data.is_selected.then_some(Span::from(" press ").muted(palette)),
+                    self.data.is_selected.then_some(Span::from("<enter>").muted(palette)),
+                    self.data.is_selected.then_some(Span::from(" to expand").muted(palette)),
                 ]
                 .into_iter()
                 .flatten()

@@ -356,8 +356,6 @@ impl<'a> Screen for Messenger<'a> {
         let active_chat = state.active_chat.as_ref().expect_or_log("channel should be selected");
         let chat_state = state.chats.get(active_chat).expect_or_log("chat state should exists");
         let replying_to = self.replying_to.get(active_chat);
-        let is_any_popup_visible =
-            state.nodeinfo_key.is_some() || self.is_emoji_selector_visible || self.message_info.is_some();
 
         let list_state = self.list_states.entry(*active_chat).or_insert_with(|| {
             let mut list_state = ListState::default();
@@ -418,6 +416,7 @@ impl<'a> Screen for Messenger<'a> {
                         MessageWidgetData::new(*message_id, state)
                             .selected(context.is_selected)
                             .highlighted(replying_to.map(|(_, msg_key)| message_id == msg_key).unwrap_or(false)),
+                        &palette,
                     ))
                 };
 
@@ -430,12 +429,7 @@ impl<'a> Screen for Messenger<'a> {
                 .gap_size(if chat_compact_mode { 0 } else { 1 })
                 .infinite_scrolling(false)
                 .scroll_direction(ScrollDirection::Backward)
-                .scrollbar(default_scrollbar(&palette))
-                .add_modifier(if is_any_popup_visible {
-                    Modifier::DIM
-                } else {
-                    Modifier::empty()
-                });
+                .scrollbar(default_scrollbar(&palette));
 
             list.render(v[0], frame.buffer_mut(), list_state);
         } else {
@@ -446,12 +440,7 @@ impl<'a> Screen for Messenger<'a> {
         let input_block = Block::bordered()
             .padding(Padding::symmetric(1, 0))
             .border_type(BorderType::Rounded)
-            .border_style(Style::new().muted(&palette))
-            .add_modifier(if is_any_popup_visible {
-                Modifier::DIM
-            } else {
-                Modifier::empty()
-            });
+            .border_style(Style::new().muted(&palette));
 
         let input_block_area = input_block.inner(v[1]);
 
@@ -507,7 +496,7 @@ impl<'a> Screen for Messenger<'a> {
         let unread_messages_count = state.unread_messages_count_by_chat(*active_chat);
 
         if unread_messages_count > 0 {
-            let unread_widget = UnreadMessagesWidget::new(unread_messages_count).dim(is_any_popup_visible);
+            let unread_widget = UnreadMessagesWidget::new(unread_messages_count);
 
             let unread_popup_area = Rect::new(
                 area.x + area.width - unread_widget.width() - 2,

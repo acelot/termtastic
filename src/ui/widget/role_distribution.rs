@@ -92,7 +92,6 @@ impl<'a> ThemedWidget for ListItemWidget<'a> {
 
         Span::from((self.index + 1).to_string())
             .muted(palette)
-            .dim()
             .render(h[0], buf);
 
         Span::from(self.role).render(h[2], buf);

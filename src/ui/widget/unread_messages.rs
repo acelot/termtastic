@@ -7,17 +7,11 @@ use ratatui::{
 
 pub struct UnreadMessagesWidget {
     unread: usize,
-    dim: bool,
 }
 
 impl UnreadMessagesWidget {
     pub fn new(unread: usize) -> Self {
-        Self { unread, dim: false }
-    }
-
-    pub fn dim(mut self, dim: bool) -> Self {
-        self.dim = dim;
-        self
+        Self { unread }
     }
 
     pub fn width(&self) -> u16 {
@@ -34,8 +28,7 @@ impl ThemedWidget for UnreadMessagesWidget {
         let unread_block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(Style::new().primary(palette))
-            .padding(Padding::symmetric(1, 0))
-            .add_modifier(if self.dim { Modifier::DIM } else { Modifier::empty() });
+            .padding(Padding::symmetric(1, 0));
 
         let unread_block_area = unread_block.inner(area);
         unread_block.render(area, buf);

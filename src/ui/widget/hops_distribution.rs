@@ -112,9 +112,7 @@ impl ThemedWidget for ListItemWidget {
 
         Line::from(vec![
             Span::from("■".repeat(online_width)).success(palette),
-            Span::from("■".repeat(total_width.saturating_sub(online_width)))
-                .muted(palette)
-                .dim(),
+            Span::from("■".repeat(total_width.saturating_sub(online_width))).muted(palette),
         ])
         .render(gauge_area, buf);
 

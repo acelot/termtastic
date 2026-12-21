@@ -492,7 +492,7 @@ impl<'a> NodeInfoWidget<'a> {
                 self.context
                     .uptime
                     .map(|s| Span::from(humanize_uptime(s)))
-                    .unwrap_or(Span::from("no data").muted(palette).dim()),
+                    .unwrap_or(Span::from("no data").muted(palette)),
             )),
         ])
         .render(v[1], buf, palette);
@@ -548,12 +548,6 @@ impl<'a> NodeInfoWidget<'a> {
             return;
         }
 
-        let dim_modifier = if state.traceroute_popup.is_some() {
-            Modifier::DIM
-        } else {
-            Modifier::empty()
-        };
-
         // list
         if traceroutes.is_empty() {
             PlaceholderWidget::dark_gray("press <r> to run traceroute").render(area, buf, palette);
@@ -574,8 +568,7 @@ impl<'a> NodeInfoWidget<'a> {
         let list = ListView::new(list_builder, traceroutes.len())
             .gap_size(1)
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar(palette))
-            .add_modifier(dim_modifier);
+            .scrollbar(default_scrollbar(palette));
 
         list.render(area, buf, &mut state.traceroute_list_state);
 
@@ -606,12 +599,6 @@ impl<'a> NodeInfoWidget<'a> {
             return;
         };
 
-        let dim_modifier = if state.position_popup.is_some() {
-            Modifier::DIM
-        } else {
-            Modifier::empty()
-        };
-
         state.position_list_state.fix_selection(position.len());
 
         let list_builder = ListBuilder::new(|context| {
@@ -626,8 +613,7 @@ impl<'a> NodeInfoWidget<'a> {
         let list = ListView::new(list_builder, position.len())
             .gap_size(1)
             .infinite_scrolling(false)
-            .scrollbar(default_scrollbar(palette))
-            .add_modifier(dim_modifier);
+            .scrollbar(default_scrollbar(palette));
 
         list.render(area, buf, &mut state.position_list_state);
 
@@ -684,7 +670,7 @@ impl ThemedStatefulWidget for NodeInfoWidget<'_> {
                     Span::from(node.long_name()).bold(),
                 ]
                 .into_iter()
-                .chain(node_labels(node))
+                .chain(node_labels(node, palette))
                 .chain(iter::once(Span::from(" ")))
                 .collect_vec(),
             ),

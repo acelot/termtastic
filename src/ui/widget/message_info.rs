@@ -373,7 +373,7 @@ impl ThemedStatefulWidget for MessageInfoWidget<'_> {
 
         // meta
         scroll_view.render_widget(
-            Span::from("─".repeat(line_area.width as usize)).muted(palette).dim(),
+            Span::from("─".repeat(line_area.width as usize)).muted(palette),
             line_area,
         );
 

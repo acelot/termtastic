@@ -66,7 +66,7 @@ impl<'a> ThemedWidget for NodeWidget<'a> {
             ]
             .into_iter()
             .flatten()
-            .chain(node_labels(self.node))
+            .chain(node_labels(self.node, palette))
             .collect::<Vec<Span<'_>>>(),
         )
         .render(node_name_area, buf);

@@ -358,12 +358,7 @@ impl<'a> Screen for Connection<'a> {
 
             let list = ListView::new(list_builder, state.devices.len())
                 .infinite_scrolling(false)
-                .scrollbar(default_scrollbar(&palette))
-                .add_modifier(if state.active_device.is_some() {
-                    Modifier::DIM
-                } else {
-                    Modifier::empty()
-                });
+                .scrollbar(default_scrollbar(&palette));
 
             list.render(area, frame.buffer_mut(), &mut self.list_state);
         } else {

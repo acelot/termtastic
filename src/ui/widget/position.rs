@@ -5,7 +5,7 @@ use meshtastic::protobufs::position::LocSource;
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Layout, Rect},
-    style::{Style, Stylize},
+    style::Style,
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Padding, Widget},
 };
@@ -68,7 +68,7 @@ impl ThemedWidget for PositionWidget<'_> {
             if let Some(alt) = self.item.position.altitude {
                 Span::from(format!("{} m", alt))
             } else {
-                Span::from("no data").muted(palette).dim()
+                Span::from("no data").muted(palette)
             },
         ])
         .render(v1_h[0], buf);
@@ -78,7 +78,7 @@ impl ThemedWidget for PositionWidget<'_> {
             if self.item.position.gps_accuracy > 0 {
                 Span::from(format!("{} m", self.item.position.gps_accuracy))
             } else {
-                Span::from("no data").muted(palette).dim()
+                Span::from("no data").muted(palette)
             },
         ])
         .centered()
@@ -89,7 +89,7 @@ impl ThemedWidget for PositionWidget<'_> {
             if self.item.position.sats_in_view > 0 {
                 Span::from(self.item.position.sats_in_view.to_string())
             } else {
-                Span::from("no data").muted(palette).dim()
+                Span::from("no data").muted(palette)
             },
         ])
         .right_aligned()

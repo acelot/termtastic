@@ -5,7 +5,6 @@ use crate::ui::theme::{Palette, ThemedStylize};
 use ratatui::{
     buffer::Buffer,
     layout::{Constraint, Layout, Margin, Rect},
-    style::Stylize,
     text::{Line, Span},
     widgets::{Block, BorderType, Borders, Cell, Padding, Row, ScrollbarState, StatefulWidget, Table, Widget},
 };
@@ -46,7 +45,7 @@ impl<'a> PositionPopupWidget<'a> {
 
         let optional = |v: Option<i32>| match v {
             Some(v) => Span::from(v.to_string()),
-            None => Span::from("none").muted(palette).dim(),
+            None => Span::from("none").muted(palette),
         };
 
         let optional_u32 = |v: Option<u32>| match v {

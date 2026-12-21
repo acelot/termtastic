@@ -143,14 +143,10 @@ impl Screen for Dashboard {
             }
 
             let content_block = Block::new();
-            let mut content_block_area = content_block.inner(area);
+            let content_block_area = content_block.inner(area);
             content_block.render(area, frame.buffer_mut());
 
             scroll_view.render(content_block_area, frame.buffer_mut(), &mut self.scroll_view_state);
-
-            if self.editor_state.is_some() {
-                dim_area(&mut content_block_area, frame.buffer_mut());
-            }
         }
 
         if let Some(editor_state) = self.editor_state.as_mut() {
@@ -170,7 +166,7 @@ fn render_widget(widget: DashboardWidget, state: &State, scroll_view: &mut Scrol
         }
         DashboardWidget::Empty => scroll_view.render_widget(
             Themed::new(
-                PlaceholderWidget::new(Paragraph::new("<empty>").muted(palette).dim().centered()),
+                PlaceholderWidget::new(Paragraph::new("<empty>").muted(palette).centered()),
                 palette,
             ),
             area,

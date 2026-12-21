@@ -95,8 +95,8 @@ impl<'a> ThemedWidget for CompactMessageWidget<'a> {
 
         message_paragraph.render(message_area, buf);
         hops_line.render(hops_area, buf);
-        Span::from(" · ").muted(palette).dim().render(gap_area, buf);
-        self.datetime_line.render(datetime_area, buf);
+        Span::from(" · ").muted(palette).render(gap_area, buf);
+        self.datetime_line.muted(palette).render(datetime_area, buf);
     }
 }
 
@@ -180,7 +180,7 @@ fn get_text_paragraph<'a>(
 
     for line in message.text.strip_images().to_hyperlinked_lines(palette) {
         if !is_first {
-            spans.push(Span::from("⏎").dim());
+            spans.push(Span::from("⏎").muted(palette));
         }
 
         is_first = false;
@@ -191,7 +191,7 @@ fn get_text_paragraph<'a>(
     let mut lines = vec![Line::from(spans)];
 
     if !reactions.is_empty() {
-        lines.push(reactions_to_line(reactions));
+        lines.push(reactions_to_line(reactions, palette));
     }
 
     Paragraph::new(lines)
@@ -214,5 +214,5 @@ fn get_hops_line<'a>(message: &'a Message, is_my_node: bool, palette: &Palette) 
 }
 
 fn get_datetime_line<'a>(datetime: Timestamp) -> Line<'a> {
-    Line::from(humanize_datetime(to_local(datetime))).dim()
+    Line::from(humanize_datetime(to_local(datetime)))
 }

@@ -310,9 +310,6 @@ impl<'a> Screen for Nodes<'a> {
 
         let is_nodes_compact_mode = state.app_ui_config.nodes_compact_mode;
 
-        let is_popup_visible =
-            state.nodeinfo_key.is_some() || self.is_filter_help_visible || self.is_emoji_selector_visible;
-
         if !state.nodes_view.is_empty() {
             let list_builder = ListBuilder::new(|context| {
                 let node = &state.nodes[&state.nodes_view[context.index]];
@@ -339,12 +336,7 @@ impl<'a> Screen for Nodes<'a> {
             let list = ListView::new(list_builder, state.nodes_view.len())
                 .gap_size(if is_nodes_compact_mode { 0 } else { 1 })
                 .infinite_scrolling(false)
-                .scrollbar(default_scrollbar(&palette))
-                .add_modifier(if is_popup_visible {
-                    Modifier::DIM
-                } else {
-                    Modifier::empty()
-                });
+                .scrollbar(default_scrollbar(&palette));
 
             list.render(list_area, frame.buffer_mut(), &mut self.list_state);
         } else {
@@ -369,12 +361,7 @@ impl<'a> Screen for Nodes<'a> {
         let filter_block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(Style::new().muted(&palette))
-            .padding(Padding::symmetric(1, 0))
-            .add_modifier(if is_popup_visible {
-                Modifier::DIM
-            } else {
-                Modifier::empty()
-            });
+            .padding(Padding::symmetric(1, 0));
 
         let filter_block_area = filter_block.inner(filter_input_area);
         filter_block.render(filter_input_area, frame.buffer_mut());
@@ -385,19 +372,14 @@ impl<'a> Screen for Nodes<'a> {
         let count_block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(Style::new().muted(&palette))
-            .padding(Padding::symmetric(1, 0))
-            .add_modifier(if is_popup_visible {
-                Modifier::DIM
-            } else {
-                Modifier::empty()
-            });
+            .padding(Padding::symmetric(1, 0));
 
         let count_block_area = count_block.inner(filter_count_area);
         count_block.render(filter_count_area, frame.buffer_mut());
 
         Line::from(vec![
             Span::from(count_filtered),
-            Span::from("/").dim(),
+            Span::from("/").muted(&palette),
             Span::from(count_total),
         ])
         .centered()
@@ -406,12 +388,7 @@ impl<'a> Screen for Nodes<'a> {
         let sort_block = Block::bordered()
             .border_type(BorderType::Rounded)
             .border_style(Style::new().accent(&palette))
-            .padding(Padding::symmetric(1, 0))
-            .add_modifier(if is_popup_visible {
-                Modifier::DIM
-            } else {
-                Modifier::empty()
-            });
+            .padding(Padding::symmetric(1, 0));
 
         let sort_block_area = sort_block.inner(filter_sort_area);
         sort_block.render(filter_sort_area, frame.buffer_mut());
