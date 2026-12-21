@@ -42,8 +42,6 @@ impl Palette {
     }
 }
 
-const MIN_BADGE_CONTRAST: f32 = 4.5;
-
 fn contrast_fg(bg: Color, palette_bg: Color, palette_fg: Color) -> Color {
     let mut best_palette = None;
 
@@ -55,12 +53,12 @@ fn contrast_fg(bg: Color, palette_bg: Color, palette_fg: Color) -> Color {
         }
     }
 
-    if let Some((candidate, ratio)) = best_palette
-        && ratio >= MIN_BADGE_CONTRAST
-    {
+    if let Some((candidate, _)) = best_palette {
         return candidate;
     }
 
+    // Themes based on terminal default colors (Reset/Indexed) have no known RGB
+    // palette to compare, so fall back to black or white.
     match (contrast_ratio(Color::Black, bg), contrast_ratio(Color::White, bg)) {
         (Some(black), Some(white)) if black >= white => Color::Black,
         (Some(_), Some(_)) => Color::White,
@@ -68,13 +66,14 @@ fn contrast_fg(bg: Color, palette_bg: Color, palette_fg: Color) -> Color {
     }
 }
 
-fn contrast_ratio(a: Color, b: Color) -> Option<f32> {
-    let (ar, ag, ab) = color_to_rgb(a)?;
-    let (br, bg, bb) = color_to_rgb(b)?;
-    let a = Srgb::<u8>::new(ar, ag, ab).into_format::<f32>();
-    let b = Srgb::<u8>::new(br, bg, bb).into_format::<f32>();
+fn srgb(color: Color) -> Option<Srgb<f32>> {
+    let (r, g, b) = color_to_rgb(color)?;
 
-    Some(a.relative_contrast(b))
+    Some(Srgb::<u8>::new(r, g, b).into_format::<f32>())
+}
+
+fn contrast_ratio(a: Color, b: Color) -> Option<f32> {
+    Some(srgb(a)?.relative_contrast(srgb(b)?))
 }
 
 const fn color_to_rgb(color: Color) -> Option<(u8, u8, u8)> {

@@ -41,12 +41,12 @@
 .CatppuccinLatte[data-name="Catppuccin Latte"] {
   --bg: #eff1f5;
   --fg: #4c4f69;
-  --muted: #6c6f85;
+  --muted: #696c81;
   --accent: #8839ef;
-  --primary: #1e66f5;
+  --primary: #1d63ed;
   --info: #179299;
-  --success: #40a02b;
-  --warning: #df8e1d;
+  --success: #327c21;
+  --warning: #986114;
   --error: #d20f39;
   --error-fg: white;
   --changed: #179299;
@@ -181,13 +181,13 @@
 .SolarizedLight[data-name="Solarized Light"] {
   --bg: #fdf6e3;
   --fg: #657b83;
-  --muted: #93a1a1;
-  --accent: #d33682;
-  --primary: #268bd2;
+  --muted: #687272;
+  --accent: #c8337b;
+  --primary: #2075b1;
   --info: #2aa198;
-  --success: #859900;
-  --warning: #b58900;
-  --error: #cb4b16;
+  --success: #687700;
+  --warning: #8d6b00;
+  --error: #c24815;
   --error-fg: white;
   --changed: #2aa198;
   --selection-fg: black;
@@ -301,11 +301,11 @@
 .GruvboxLight[data-name="Gruvbox Light"] {
   --bg: #fbf1c7;
   --fg: #3c3836;
-  --muted: #928374;
-  --accent: #b16286;
-  --primary: #458588;
+  --muted: #776a5e;
+  --accent: #9c5676;
+  --primary: #3d7578;
   --info: #689d6a;
-  --success: #98971a;
+  --success: #717013;
   --warning: #d79921;
   --error: #9d0006;
   --error-fg: white;
@@ -361,13 +361,13 @@
 .RosePineDawn[data-name="Rosé Pine Dawn"] {
   --bg: #faf4ed;
   --fg: #575279;
-  --muted: #9893a5;
-  --accent: #907aa9;
-  --primary: #56949f;
+  --muted: #716d7b;
+  --accent: #7a678f;
+  --primary: #45777f;
   --info: #d7827e;
   --success: #286983;
-  --warning: #ea9d34;
-  --error: #b4637a;
+  --warning: #966521;
+  --error: #a2596e;
   --error-fg: white;
   --changed: #d7827e;
   --selection-fg: black;
@@ -463,11 +463,11 @@
   --fg: #383a42;
   --muted: #4f525e;
   --accent: #a626a4;
-  --primary: #4078f2;
+  --primary: #3a6ddb;
   --info: #0184bc;
-  --success: #50a14f;
-  --warning: #c18401;
-  --error: #e45649;
+  --success: #40803f;
+  --warning: #996901;
+  --error: #c34a3f;
   --error-fg: white;
   --changed: #0184bc;
   --selection-fg: black;
@@ -519,35 +519,35 @@
 }
 
 .Matrix[data-name="Matrix"] {
-  --bg: #0d0208;
-  --fg: #00ff41;
-  --muted: #2a7a3b;
-  --accent: #f8f8f2;
-  --primary: #00d26a;
-  --info: #2bd9a3;
-  --success: #33ff77;
-  --warning: #f5d547;
-  --error: #ff3b3b;
-  --error-fg: white;
-  --changed: #2bd9a3;
-  --selection-fg: black;
-  --selection-bg: #00ff41;
+  --bg: #000000;
+  --fg: #33ff66;
+  --muted: #2a9d55;
+  --accent: #66ff99;
+  --primary: #00d95f;
+  --info: #33e6a1;
+  --success: #4dff7a;
+  --warning: #99ff66;
+  --error: #33ff66;
+  --error-fg: black;
+  --changed: #33e6a1;
+  --selection-fg: #33ff66;
+  --selection-bg: #0a4d26;
   --selection-changed-fg: black;
-  --selection-changed-bg: #2bd9a3;
-  --border: #2a7a3b;
-  --border-focused: #00ff41;
+  --selection-changed-bg: #33ff66;
+  --border: #0f5c2c;
+  --border-focused: #66ff99;
 }
 
 .HelloKitty[data-name="Hello Kitty"] {
   --bg: #fff5fa;
   --fg: #4a2c3a;
-  --muted: #a17a8f;
-  --accent: #e82a6b;
-  --primary: #f06292;
+  --muted: #886779;
+  --accent: #d52762;
+  --primary: #b84b70;
   --info: #4fb8dd;
-  --success: #43a67a;
+  --success: #337e5d;
   --warning: #e09a2b;
-  --error: #d93a5a;
+  --error: #cd3755;
   --error-fg: white;
   --changed: #4fb8dd;
   --selection-fg: black;
