@@ -73,10 +73,6 @@
   </tr>
 </table>
 
-| :warning: WARNING                                                                     |
-|:--------------------------------------------------------------------------------------|
-| The project is under active development; things may change completely without notice. |
-
 ## Tech highlights
 
 - Fully handwritten code, no vibe-coding
@@ -114,7 +110,6 @@
 ## Not implemented features
 
 - [ ] Import configuration from a link
-- [ ] Set time from host
 
 ## Stack
 
@@ -179,12 +174,12 @@
       <td>See FAQ for more information</td>
     </tr>
     <tr>
-      <td>Debian APT</td>
-      <td><em>TBA</em></td>
-      <td></td>
+      <td>Windows WinGet</td>
+      <td><pre lang="powershell">winget install acelot.termtastic</pre></td>
+      <td>Updated automatically on release</td>
     </tr>
     <tr>
-      <td>Windows WinGet</td>
+      <td>Debian APT</td>
       <td><em>TBA</em></td>
       <td></td>
     </tr>
