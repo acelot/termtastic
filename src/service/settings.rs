@@ -6,6 +6,7 @@ use tokio::sync::{broadcast, mpsc, watch};
 use tokio_graceful_shutdown::SubsystemHandle;
 
 use crate::serde::{from_formdata, to_formdata};
+use crate::service::{EXCLUDED_MODULES_BY_FORM, FORMS};
 use crate::types::{
     AppGeneralConfig, AppUiConfig, Channel, ConnectionState, FormData, FormDataContext, FormId, FormValue, NodeUser,
     PositionConfigWithPosition, SettingsFormState, SettingsItem, Toast, UiAction,
@@ -16,6 +17,25 @@ use crate::{
 };
 
 static VERSION_REQ_GT_2_8: LazyLock<semver::VersionReq> = LazyLock::new(|| semver::VersionReq::parse("^2.8").unwrap());
+
+fn collect_form_data_context(state: &State) -> FormDataContext {
+    FormDataContext {
+        is_fw_version_gt_2_8: state
+            .device_fw_version
+            .as_ref()
+            .map(|v| VERSION_REQ_GT_2_8.matches(v))
+            .unwrap_or(false),
+        has_wifi: state.device_metadata.as_ref().is_none_or(|metadata| metadata.has_wifi),
+        has_ethernet: state
+            .device_metadata
+            .as_ref()
+            .is_none_or(|metadata| metadata.has_ethernet),
+        excluded_modules: state
+            .device_metadata
+            .as_ref()
+            .map_or(0u32, |metadata| metadata.excluded_modules),
+    }
+}
 
 pub struct SettingsService {
     ui_action_rx: broadcast::Receiver<UiAction>,
@@ -500,13 +520,7 @@ impl SettingsService {
             )?)?,
         };
 
-        Ok(data.with_context(FormDataContext {
-            is_fw_version_gt_2_8: state
-                .device_fw_version
-                .as_ref()
-                .map(|v| VERSION_REQ_GT_2_8.matches(v))
-                .unwrap_or(false),
-        }))
+        Ok(data.with_context(collect_form_data_context(&state)))
     }
 
     fn save_config(&self, form_id: FormId) -> anyhow::Result<()> {
@@ -765,11 +779,7 @@ impl SettingsService {
 pub fn update_settings_menu(state: &mut State) {
     let is_connected = matches!(state.connection_state, ConnectionState::Connected);
 
-    let is_fw_version_gt_2_8 = state
-        .device_fw_version
-        .as_ref()
-        .map(|v| VERSION_REQ_GT_2_8.matches(v))
-        .unwrap_or(false);
+    let form_data_context = collect_form_data_context(state);
 
     state.settings_menu = [
         // App
@@ -806,14 +816,26 @@ pub fn update_settings_menu(state: &mut State) {
         is_connected.then_some(SettingsItem::form("Neighbor Info", FormId::ModuleNeighborInfo)),
         is_connected.then_some(SettingsItem::form("Ambient Lighting", FormId::ModuleAmbientLighting)),
         is_connected.then_some(SettingsItem::form("Detection Sensor", FormId::ModuleDetectionSensor)),
-        (is_connected && is_fw_version_gt_2_8).then_some(SettingsItem::form(
+        is_connected.then_some(SettingsItem::form(
             "Traffic Management",
             FormId::ModuleTrafficManagement,
         )),
-        (is_connected && is_fw_version_gt_2_8).then_some(SettingsItem::form("TAK", FormId::ModuleTak)),
-        (is_connected && is_fw_version_gt_2_8).then_some(SettingsItem::form("Mesh Beacon", FormId::ModuleMeshBeacon)),
+        is_connected.then_some(SettingsItem::form("TAK", FormId::ModuleTak)),
+        is_connected.then_some(SettingsItem::form("Mesh Beacon", FormId::ModuleMeshBeacon)),
     ]
     .into_iter()
-    .flatten()
+    .filter_map(|item| {
+        item.and_then(|item| {
+            if let SettingsItem::Form { id, .. } = &item {
+                (EXCLUDED_MODULES_BY_FORM
+                    .get(id)
+                    .is_none_or(|excluded_module| (*excluded_module as u32) & form_data_context.excluded_modules == 0)
+                    && FORMS[id].is_visible(&form_data_context))
+                .then_some(item)
+            } else {
+                Some(item)
+            }
+        })
+    })
     .collect()
 }
