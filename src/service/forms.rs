@@ -23,19 +23,19 @@ use meshtastic::protobufs::module_config::{
     MeshBeaconConfig, MqttConfig, NeighborInfoConfig, RangeTestConfig, SerialConfig, StoreForwardConfig, TakConfig,
     TelemetryConfig, TrafficManagementConfig,
 };
-use meshtastic::protobufs::{ChannelSettings, MemberRole, Team, User};
+use meshtastic::protobufs::{ChannelSettings, ExcludedModules, MemberRole, Team, User};
 use rand::RngExt;
 use strum::IntoEnumIterator;
 
 use crate::serde::{to_enum_variant_name, to_formdata};
 use crate::types::{
-    AppGeneralConfig, AppUiConfig, Channel, FormBitMaskVariant, FormData, FormEnumVariant, FormId, FormItem,
-    FormItemKey, FormItemKind, FormValue, PositionConfigWithPosition, UiAction,
+    AppGeneralConfig, AppUiConfig, Channel, FormBitMaskVariant, FormData, FormDataContext, FormEnumVariant, FormId,
+    FormItem, FormItemKey, FormItemKind, FormItemSet, FormValue, PositionConfigWithPosition, UiAction,
 };
 use crate::ui::theme::Theme;
 use nameof::name_of;
 
-pub static FORMS: LazyLock<HashMap<FormId, Vec<FormItem>>> = LazyLock::new(build_forms);
+pub static FORMS: LazyLock<HashMap<FormId, FormItemSet>> = LazyLock::new(build_forms);
 
 static DEFAULT_MAP_REPORT_SETTINGS: LazyLock<FormData> =
     LazyLock::new(|| to_formdata(&MapReportSettings::default()).unwrap());
@@ -44,6 +44,30 @@ static DEFAULT_IPV4_CONFIG: LazyLock<FormData> = LazyLock::new(|| to_formdata(&I
 
 static DEFAULT_CHANNEL_SETTINGS: LazyLock<FormData> =
     LazyLock::new(|| to_formdata(&ChannelSettings::default()).unwrap());
+
+pub static EXCLUDED_MODULES_BY_FORM: LazyLock<HashMap<FormId, ExcludedModules>> = LazyLock::new(|| {
+    [
+        (FormId::ModuleMqtt, ExcludedModules::MqttConfig),
+        (FormId::ModuleSerial, ExcludedModules::SerialConfig),
+        (FormId::ModuleExternalNotification, ExcludedModules::ExtnotifConfig),
+        (FormId::ModuleStoreAndForward, ExcludedModules::StoreforwardConfig),
+        (FormId::ModuleRangeTest, ExcludedModules::RangetestConfig),
+        (FormId::ModuleTelemetry, ExcludedModules::TelemetryConfig),
+        (FormId::ModuleCannedMessage, ExcludedModules::CannedmsgConfig),
+        (FormId::ModuleNeighborInfo, ExcludedModules::NeighborinfoConfig),
+        (FormId::ModuleAmbientLighting, ExcludedModules::AmbientlightingConfig),
+        (FormId::ModuleDetectionSensor, ExcludedModules::DetectionsensorConfig),
+        (FormId::DeviceBluetooth, ExcludedModules::BluetoothConfig),
+        (FormId::DeviceNetwork, ExcludedModules::NetworkConfig),
+        (
+            FormId::ModuleTrafficManagement,
+            ExcludedModules::TrafficmanagementConfig,
+        ),
+        (FormId::ModuleTak, ExcludedModules::TakConfig),
+        (FormId::ModuleMeshBeacon, ExcludedModules::MeshbeaconConfig),
+    ]
+    .into()
+});
 
 macro_rules! channel_simple_key {
     ($channel:expr, $name:expr) => {
@@ -197,17 +221,17 @@ macro_rules! channel_form {
                 );
             )*
 
-            vec
+            FormItemSet::from(vec)
         }
     };
 }
 
-fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
+fn build_forms() -> HashMap<FormId, FormItemSet> {
     let mut forms = HashMap::new();
 
     forms.insert(
         FormId::AppGeneral,
-        Vec::from([FormItem::new(
+        FormItemSet::from([FormItem::new(
             FormItemKey::Simple(name_of!(disable_update_check in AppGeneralConfig)),
             "Disable update check",
             Some("Disables periodic checks for a new application version."),
@@ -217,7 +241,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::AppUi,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(theme in AppUiConfig)),
                 "Color Theme",
@@ -287,7 +311,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::RadioLora,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(region in LoRaConfig)),
                 "Region",
@@ -578,7 +602,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::RadioSecurity,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(public_key in SecurityConfig)),
                 "Public Key",
@@ -815,7 +839,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::DeviceUser,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(long_name in User)),
                 "Long Name",
@@ -867,7 +891,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::DeviceDevice,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(role in DeviceConfig)),
                 "Device Role",
@@ -980,7 +1004,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::DevicePosition,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(position_broadcast_secs in PositionConfig)),
                 "Broadcast Interval",
@@ -1186,7 +1210,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::DevicePower,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(is_power_saving in PowerConfig)),
                 "Power Saving Mode",
@@ -1349,7 +1373,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::DeviceDisplay,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(use_12h_clock in DisplayConfig)),
                 "Use 12h Clock Format",
@@ -1485,7 +1509,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::DeviceBluetooth,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled in BluetoothConfig)),
                 "Bluetooth Enabled",
@@ -1517,21 +1541,26 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
         ]),
     );
 
+    let has_wifi = |data: &FormData| data.context().has_wifi;
+    let has_ethernet = |data: &FormData| data.context().has_ethernet;
+
     forms.insert(
         FormId::DeviceNetwork,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(wifi_enabled in NetworkConfig)),
                 "Wi-Fi Enabled",
                 Some("Enable WiFi (disables Bluetooth)."),
                 FormItemKind::Switch,
-            ),
+            )
+            .with_visibility(has_wifi),
             FormItem::new(
                 FormItemKey::Simple(name_of!(wifi_ssid in NetworkConfig)),
                 "SSID",
                 Some("If set, this node will try to join the specified wifi network and acquire an address via DHCP."),
                 FormItemKind::InputOfString,
             )
+            .with_visibility(has_wifi)
             .with_validator(|v| {
                 (0..=32)
                     .contains(&v.as_string().len())
@@ -1544,6 +1573,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 Some("SSID Preshared Key."),
                 FormItemKind::MaskedInputOfString,
             )
+            .with_visibility(has_wifi)
             .with_validator(|v| {
                 (0..=64)
                     .contains(&v.as_string().len())
@@ -1749,7 +1779,8 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 "Ethernet Enabled",
                 None,
                 FormItemKind::Switch,
-            ),
+            )
+            .with_visibility(has_ethernet),
             FormItem::new(
                 FormItemKey::Simple(name_of!(ipv6_enabled in NetworkConfig)),
                 "IPv6 Enabled",
@@ -1772,7 +1803,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::DeviceAdministration,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::None,
                 "Reboot Device",
@@ -1810,7 +1841,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleMqtt,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled in MqttConfig)),
                 "MQTT Enabled",
@@ -2029,7 +2060,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleSerial,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled in SerialConfig)),
                 "Serial Enabled",
@@ -2091,7 +2122,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleExternalNotification,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled in ExternalNotificationConfig)),
                 "External Notification Enabled",
@@ -2253,7 +2284,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleStoreAndForward,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled in StoreForwardConfig)),
                 "Store & Forward Enabled",
@@ -2295,7 +2326,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleRangeTest,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled in RangeTestConfig)),
                 "Range Test Enabled",
@@ -2377,7 +2408,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleTelemetry,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(device_telemetry_enabled in TelemetryConfig)),
                 "Send Device Telemetry",
@@ -2478,7 +2509,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleCannedMessage,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(rotary1_enabled in CannedMessageConfig)),
                 "Rotary Encoder #1 Enabled",
@@ -2562,7 +2593,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleNeighborInfo,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled in NeighborInfoConfig)),
                 "Neighbor Info Enabled",
@@ -2587,7 +2618,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleAmbientLighting,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(led_state in AmbientLightingConfig)),
                 "LED State",
@@ -2641,7 +2672,7 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
 
     forms.insert(
         FormId::ModuleDetectionSensor,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(enabled in DetectionSensorConfig)),
                 "Detection Sensor Enabled",
@@ -2783,9 +2814,10 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
         ]),
     );
 
+    let is_fw_version_gt_2_8 = |context: &FormDataContext| context.is_fw_version_gt_2_8;
     forms.insert(
         FormId::ModuleTrafficManagement,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(position_min_interval_secs in TrafficManagementConfig)),
                 "Min Position Interval",
@@ -2824,12 +2856,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 Some("Number of unknown packets before dropping from a node."),
                 FormItemKind::InputOfUnsignedInt32,
             ),
-        ]),
+        ])
+        .with_visibility(is_fw_version_gt_2_8),
     );
 
     forms.insert(
         FormId::ModuleTak,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(team in TakConfig)),
                 "Team",
@@ -2850,12 +2883,13 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                         .collect(),
                 ),
             ),
-        ]),
+        ])
+        .with_visibility(is_fw_version_gt_2_8),
     );
 
     forms.insert(
         FormId::ModuleMeshBeacon,
-        Vec::from([
+        FormItemSet::from([
             FormItem::new(
                 FormItemKey::Simple(name_of!(flags in MeshBeaconConfig)),
                 "Flags",
@@ -3048,7 +3082,8 @@ fn build_forms() -> HashMap<FormId, Vec<FormItem>> {
                 0 => "None (single beacon)".to_owned(),
                 n => format!("{} target(s)", n),
             }),
-        ]),
+        ])
+        .with_visibility(is_fw_version_gt_2_8),
     );
 
     forms

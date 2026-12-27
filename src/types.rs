@@ -1301,7 +1301,7 @@ impl std::ops::Deref for SettingsFormItems {
 
 impl From<(&FormId, &FormData)> for SettingsFormItems {
     fn from((id, data): (&FormId, &FormData)) -> Self {
-        Self(FORMS[id].iter().filter(|item| item.is_visible(data)).collect())
+        Self(FORMS[id].items.iter().filter(|item| item.is_visible(data)).collect())
     }
 }
 
@@ -1344,6 +1344,9 @@ impl SettingsItem {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FormDataContext {
     pub is_fw_version_gt_2_8: bool,
+    pub excluded_modules: u32,
+    pub has_wifi: bool,
+    pub has_ethernet: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1669,6 +1672,31 @@ impl FormItem {
             }
             _ => unimplemented!(),
         }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct FormItemSet {
+    pub items: Vec<FormItem>,
+    visibility: fn(&FormDataContext) -> bool,
+}
+
+impl<T: IntoIterator<Item = FormItem>> From<T> for FormItemSet {
+    fn from(items: T) -> Self {
+        Self {
+            items: items.into_iter().collect(),
+            visibility: |_| true,
+        }
+    }
+}
+
+impl FormItemSet {
+    pub fn with_visibility(self, visibility: fn(&FormDataContext) -> bool) -> Self {
+        Self { visibility, ..self }
+    }
+
+    pub fn is_visible(&self, context: &FormDataContext) -> bool {
+        (self.visibility)(context)
     }
 }
 
