@@ -123,7 +123,7 @@ impl UpdateService {
                 }
             }
 
-            if self.state_rx.borrow().disable_update_check {
+            if self.state_rx.borrow().app_general_config.disable_update_check {
                 tracing::debug!("update check is disabled");
             } else {
                 self.check_for_update(&mut last_check).await;
