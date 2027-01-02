@@ -228,7 +228,15 @@ impl<'a> Screen for Messenger<'a> {
 
             self.is_follow = list_state.selected == messages_ids.len().checked_sub(1);
 
-            if matches!(event, Event::Key(KeyEvent { code: KeyCode::Up, .. })) && selected_index == 0 {
+            if matches!(
+                event,
+                Event::Key(KeyEvent {
+                    code: KeyCode::Up,
+                    kind: KeyEventKind::Press,
+                    ..
+                })
+            ) && selected_index == 0
+            {
                 return UiAction::ChatTopReached;
             }
 

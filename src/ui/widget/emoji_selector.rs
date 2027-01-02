@@ -2,7 +2,7 @@ use crate::ui::theme::{Palette, ThemedStatefulWidget, ThemedStylize};
 
 use std::marker::PhantomData;
 
-use crossterm::event::{Event, KeyCode, KeyEvent};
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind};
 use emojis::Emoji;
 use ratatui::{
     prelude::*,
@@ -55,7 +55,12 @@ impl<'a> EmojiSelectorState<'a> {
         }
 
         match event {
-            Event::Key(KeyEvent { code, modifiers, .. }) => match code {
+            Event::Key(KeyEvent {
+                code,
+                modifiers,
+                kind: KeyEventKind::Press,
+                ..
+            }) => match code {
                 KeyCode::Enter if modifiers.is_empty() => {
                     if let Some(emoji) = self.get_value() {
                         self.reset();

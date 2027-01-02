@@ -62,6 +62,7 @@ impl<'a> Screen for Layout<'a> {
     fn handle_event(&mut self, state: &State, event: &Event) -> UiAction {
         if let Event::Key(KeyEvent {
             code: KeyCode::Char('c'),
+            kind: KeyEventKind::Press,
             modifiers,
             ..
         }) = event
