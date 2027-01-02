@@ -21,7 +21,7 @@ use crate::types::{
 use crate::{APP_NAME, state::StateAction, types::Toast};
 
 pub const DEVICE_METRICS_TIME_LIMIT_HOURS: u64 = 24;
-const DATA_LOAD_TIMEOUT_SECS: u64 = 5;
+const DATA_LOAD_TIMEOUT_SECS: u64 = 20;
 const RECENT_MESSAGES_PER_CHAT_LIMIT: u32 = 200;
 const NODEINFO_POSITION_LOAD_TIMEOUT_SECS: u64 = 2;
 const NODEINFO_POSITION_LOAD_LIMIT: u32 = 100;
